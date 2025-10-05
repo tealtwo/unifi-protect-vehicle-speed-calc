@@ -1,0 +1,400 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UniFi Protect Speed Monitor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #2a3b4c;
+            text-align: center;
+        }
+        .controls {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .data-container {
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #2a3b4c;
+            color: white;
+            position: sticky;
+            top: 0;
+        }
+        tr:hover {
+            background-color: #f1f1f1;
+        }
+        .button {
+            background-color: #4CAF50;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 16px;
+            margin: 4px 2px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        .info {
+            margin-top: 20px;
+            color: #666;
+            font-size: 14px;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            font-style: italic;
+            color: #666;
+        }
+        .error {
+            color: #d9534f;
+            font-weight: bold;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .stat-box {
+            background-color: #fff;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            flex: 1;
+            margin: 0 10px;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2a3b4c;
+        }
+        .stat-label {
+            color: #666;
+        }
+        .speed-low { color: green; }
+        .speed-medium { color: orange; }
+        .speed-high { color: red; }
+        #debug {
+            margin-top: 20px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            max-height: 400px;
+            overflow-y: auto;
+            display: none;
+        }
+        .debug-toggle {
+            color: #666;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        .config-panel {
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-top: 20px;
+            display: none;
+        }
+        .config-toggle {
+            color: #666;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        input[type="text"], input[type="number"], input[type="password"] {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>UniFi Protect Speed Monitor</h1>
+    <div class="controls">
+        <label for="hours">Hours to look back:</label>
+        <input type="number" id="hours" min="1" max="168" value="24">
+        <button class="button" onclick="fetchData()">Update Data</button>
+        <a href="/detections" class="button" style="background-color: #2196F3; margin-left: 10px;">View AI Detections →</a>
+        <span id="status"></span>
+    </div>
+    <div class="stats" id="stats-container">
+        <div class="stat-box">
+            <div class="stat-value" id="total-events">-</div>
+            <div class="stat-label">Total Events</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" id="avg-speed">-</div>
+            <div class="stat-label">Average Speed (mph)</div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-value" id="max-speed">-</div>
+            <div class="stat-label">Max Speed (mph)</div>
+        </div>
+    </div>
+    <div class="data-container">
+        <table id="results-table">
+            <thead>
+                <tr>
+                    <th>Date/Time</th>
+                    <th>Camera</th>
+                    <th>Speed (mph)</th>
+                    <th>Duration (s)</th>
+                </tr>
+            </thead>
+            <tbody id="results-body">
+                <tr>
+                    <td colspan="4" class="loading">Loading data...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="info">
+        <p>Last updated: <span id="last-updated">Never</span></p>
+        <p>Distance between cameras: <span id="distance">{{ distance }}</span> feet</p>
+        <p>Vehicle length: <span id="vehicle-length-display">{{ vehicle_length }}</span> feet</p>
+        <p>Speed multiplier: <span id="speed-multiplier-display">{{ speed_multiplier }}</span></p>
+        <p>Cameras: <span id="camera1">{{ camera1 }}</span> and <span id="camera2">{{ camera2 }}</span></p>
+        <p>
+            <span class="debug-toggle" onclick="toggleDebug()">Show/Hide Debug Info</span> | 
+            <span class="config-toggle" onclick="toggleConfig()">Show/Hide Configuration</span>
+        </p>
+    </div>
+    <div id="debug">
+        <h3>Debug Information</h3>
+        <pre id="debug-content"></pre>
+    </div>
+    <div id="config" class="config-panel">
+        <h3>Configuration</h3>
+        <p>Enter your UniFi Protect credentials and camera IDs. These will be stored in your browser.</p>
+        <div>
+            <label for="username">Username:</label>
+            <input type="text" id="username" placeholder="UniFi username">
+        </div>
+        <div>
+            <label for="password">Password:</label>
+            <input type="password" id="password" placeholder="UniFi password">
+        </div>
+        <div>
+            <label for="cam1-id">Camera 1 ID:</label>
+            <input type="text" id="cam1-id" placeholder="Enter Camera 1 ID">
+        </div>
+        <div>
+            <label for="cam2-id">Camera 2 ID:</label>
+            <input type="text" id="cam2-id" placeholder="Enter Camera 2 ID">
+        </div>
+        <div>
+            <label for="distance-setting">Distance between cameras (feet):</label>
+            <input type="number" id="distance-setting" min="0.1" step="0.1" value="{{ distance }}">
+        </div>
+        <div>
+            <label for="vehicle-length">Average vehicle length (feet):</label>
+            <input type="number" id="vehicle-length" min="1" value="{{ vehicle_length }}">
+        </div>
+        <div>
+            <label for="speed-multiplier">Speed calibration multiplier:</label>
+            <input type="number" id="speed-multiplier" min="0.1" step="0.1" value="{{ speed_multiplier }}">
+        </div>
+        <button class="button" onclick="saveConfig()">Save Configuration</button>
+    </div>
+    <script>
+        function loadConfig() {
+            const username = localStorage.getItem('username');
+            const password = localStorage.getItem('password');
+            const cam1Id = localStorage.getItem('cam1Id');
+            const cam2Id = localStorage.getItem('cam2Id');
+            const distance = localStorage.getItem('distance');
+            const vehicleLength = localStorage.getItem('vehicleLength');
+            const speedMultiplier = localStorage.getItem('speedMultiplier');
+            if (username) document.getElementById('username').value = username;
+            if (password) document.getElementById('password').value = password;
+            if (cam1Id) document.getElementById('cam1-id').value = cam1Id;
+            if (cam2Id) document.getElementById('cam2-id').value = cam2Id;
+            if (distance) document.getElementById('distance-setting').value = distance;
+            if (vehicleLength) document.getElementById('vehicle-length').value = vehicleLength;
+            if (speedMultiplier) document.getElementById('speed-multiplier').value = speedMultiplier;
+            if (distance) document.getElementById('distance').textContent = distance;
+            if (vehicleLength) document.getElementById('vehicle-length-display').textContent = vehicleLength;
+            if (speedMultiplier) document.getElementById('speed-multiplier-display').textContent = speedMultiplier;
+        }
+        function saveConfig() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const cam1Id = document.getElementById('cam1-id').value;
+            const cam2Id = document.getElementById('cam2-id').value;
+            const distance = document.getElementById('distance-setting').value;
+            const vehicleLength = document.getElementById('vehicle-length').value;
+            const speedMultiplier = document.getElementById('speed-multiplier').value;
+            localStorage.setItem('username', username);
+            localStorage.setItem('password', password);
+            localStorage.setItem('cam1Id', cam1Id);
+            localStorage.setItem('cam2Id', cam2Id);
+            localStorage.setItem('distance', distance);
+            localStorage.setItem('vehicleLength', vehicleLength);
+            localStorage.setItem('speedMultiplier', speedMultiplier);
+            document.getElementById('distance').textContent = distance;
+            document.getElementById('vehicle-length-display').textContent = vehicleLength;
+            document.getElementById('speed-multiplier-display').textContent = speedMultiplier;
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = 'Configuration saved!';
+            setTimeout(() => { statusEl.textContent = ''; }, 3000);
+            fetchData();
+        }
+        function formatTimestamp(timestamp) {
+            const date = new Date(timestamp * 1000);
+            return date.toLocaleString();
+        }
+        function getSpeedClass(speed) {
+            if (speed < 15) return 'speed-low'; // Below 15mph - green
+            if (speed < 25) return 'speed-medium'; // 15-25mph - orange
+            return 'speed-high'; // Above 25mph - red
+        }
+        function fetchData() {
+            const hours = document.getElementById('hours').value;
+            const statusEl = document.getElementById('status');
+            const debugEl = document.getElementById('debug-content');
+            const username = localStorage.getItem('username');
+            const password = localStorage.getItem('password');
+            const cam1Id = localStorage.getItem('cam1Id');
+            const cam2Id = localStorage.getItem('cam2Id');
+            const distance = localStorage.getItem('distance');
+            const vehicleLength = localStorage.getItem('vehicleLength');
+            const speedMultiplier = localStorage.getItem('speedMultiplier');
+            let url = '/api/speeds?hours=' + hours;
+            let params = [];
+            if (username && password) {
+                params.push(`username=${encodeURIComponent(username)}`);
+                params.push(`password=${encodeURIComponent(password)}`);
+            }
+            if (cam1Id && cam2Id) {
+                params.push(`cam1=${encodeURIComponent(cam1Id)}`);
+                params.push(`cam2=${encodeURIComponent(cam2Id)}`);
+            }
+            if (distance) {
+                params.push(`distance=${encodeURIComponent(distance)}`);
+            }
+            if (vehicleLength) {
+                params.push(`vehicleLength=${encodeURIComponent(vehicleLength)}`);
+            }
+            if (speedMultiplier) {
+                params.push(`speedMultiplier=${encodeURIComponent(speedMultiplier)}`);
+            }
+            if (params.length > 0) {
+                url += '&' + params.join('&');
+            }
+            statusEl.textContent = 'Updating...';
+            document.getElementById('results-body').innerHTML = '<tr><td colspan="4" class="loading">Loading data...</td></tr>';
+            fetch(url)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    displayResults(data);
+                    statusEl.textContent = 'Updated successfully!';
+                    setTimeout(() => { statusEl.textContent = ''; }, 3000);
+                    if (data.debug) {
+                        debugEl.textContent = data.debug.join('\n');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    statusEl.textContent = 'Error updating data';
+                    statusEl.classList.add('error');
+                });
+        }
+        function displayResults(data) {
+            const tbody = document.getElementById('results-body');
+            const lastUpdatedEl = document.getElementById('last-updated');
+            const totalEventsEl = document.getElementById('total-events');
+            const avgSpeedEl = document.getElementById('avg-speed');
+            const maxSpeedEl = document.getElementById('max-speed');
+            totalEventsEl.textContent = data.results.length;
+            if (data.results.length > 0) {
+                const speeds = data.results.map(r => r.speed_mph);
+                const avgSpeed = speeds.reduce((a, b) => a + b, 0) / speeds.length;
+                const maxSpeed = Math.max(...speeds);
+                avgSpeedEl.textContent = avgSpeed.toFixed(1);
+                maxSpeedEl.textContent = maxSpeed;
+            } else {
+                avgSpeedEl.textContent = '-';
+                maxSpeedEl.textContent = '-';
+            }
+            if (data.last_update) {
+                lastUpdatedEl.textContent = new Date(data.last_update).toLocaleString();
+            }
+            tbody.innerHTML = '';
+            if (data.results.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="loading">No events found</td></tr>';
+                return;
+            }
+            data.results.forEach(result => {
+                const row = document.createElement('tr');
+                const timeCell = document.createElement('td');
+                timeCell.textContent = formatTimestamp(result.timestamp);
+                const cameraCell = document.createElement('td');
+                cameraCell.textContent = result.camera;
+                const speedCell = document.createElement('td');
+                speedCell.textContent = result.speed_mph + " MPH";
+                speedCell.className = getSpeedClass(result.speed_mph);
+                const durationCell = document.createElement('td');
+                durationCell.textContent = result.duration + 's';
+                row.appendChild(timeCell);
+                row.appendChild(cameraCell);
+                row.appendChild(speedCell);
+                row.appendChild(durationCell);
+                tbody.appendChild(row);
+            });
+        }
+        function toggleDebug() {
+            const debugEl = document.getElementById('debug');
+            debugEl.style.display = debugEl.style.display === 'none' ? 'block' : 'none';
+        }
+        function toggleConfig() {
+            const configEl = document.getElementById('config');
+            configEl.style.display = configEl.style.display === 'none' ? 'block' : 'none';
+        }
+        window.onload = function() {
+            loadConfig();
+            fetchData();
+        };
+    </script>
+</body>
+</html>
+    

@@ -1,0 +1,278 @@
+# Copyright ©️ Project Teal Lvbs. License Applies
+"""
+Database module for UniFi Protect Speed Monitor
+Handles all database operations including detections and camera selections
+"""
+
+import sqlite3
+import os
+from datetime import datetime, timedelta
+from config import DATABASE_PATH, THUMBNAIL_DIR
+
+
+def debug_print(message):
+    """Simple debug print function"""
+    print(f"[DB DEBUG] {message}")
+
+
+def init_database():
+    """Initialize the SQLite database with all required tables"""
+    os.makedirs(THUMBNAIL_DIR, exist_ok=True)
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    # Create detections table
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS detections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id TEXT UNIQUE NOT NULL,
+            timestamp INTEGER NOT NULL,
+            camera_id TEXT,
+            camera_name TEXT NOT NULL,
+            detection_type TEXT NOT NULL,
+            thumbnail_path TEXT,
+            ai_analysis TEXT,
+            processed INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # Create camera_selections table for storing which cameras to monitor
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS camera_selections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            camera_id TEXT UNIQUE NOT NULL,
+            camera_name TEXT NOT NULL,
+            camera_model TEXT,
+            selected INTEGER DEFAULT 1,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    # Create settings table for application settings
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+
+    conn.commit()
+    conn.close()
+    debug_print("Database initialized")
+
+
+# ====== DETECTION FUNCTIONS =======
+def event_exists(event_id):
+    """Check if event already exists in database"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+    cursor.execute('SELECT id FROM detections WHERE event_id = ?', (event_id,))
+    exists = cursor.fetchone() is not None
+    conn.close()
+    return exists
+
+
+def save_detection(event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis):
+    """Save detection analysis to database"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+    try:
+        cursor.execute('''
+            INSERT INTO detections (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+        ''', (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis))
+        conn.commit()
+        debug_print(f"Saved detection {event_id} to database")
+        return True
+    except sqlite3.IntegrityError:
+        debug_print(f"Detection {event_id} already exists in database")
+        return False
+    finally:
+        conn.close()
+
+
+def get_detections(hours_back=24, detection_type=None, camera_ids=None):
+    """Retrieve detections from database with optional filtering"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cutoff_time = int((datetime.now() - timedelta(hours=hours_back)).timestamp())
+
+    query = '''
+        SELECT event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis
+        FROM detections
+        WHERE timestamp >= ?
+    '''
+    params = [cutoff_time]
+
+    if detection_type and detection_type != "all":
+        query += ' AND detection_type = ?'
+        params.append(detection_type)
+
+    if camera_ids:
+        # Filter by camera names (we store camera names in detections)
+        placeholders = ','.join('?' * len(camera_ids))
+        query += f' AND camera_name IN ({placeholders})'
+        params.extend(camera_ids)
+
+    query += ' ORDER BY timestamp DESC'
+
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+    conn.close()
+
+    results = []
+    for row in rows:
+        results.append({
+            'event_id': row[0],
+            'timestamp': row[1],
+            'camera_id': row[2],
+            'camera_name': row[3],
+            'detection_type': row[4],
+            'thumbnail_path': row[5],
+            'ai_analysis': row[6]
+        })
+
+    return results
+
+
+# ====== CAMERA SELECTION FUNCTIONS =======
+def save_camera_selections(cameras):
+    """
+    Save or update camera selections in database
+    cameras: list of dicts with keys: camera_id, camera_name, camera_model, selected
+    """
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    for camera in cameras:
+        cursor.execute('''
+            INSERT INTO camera_selections (camera_id, camera_name, camera_model, selected, updated_at)
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(camera_id) DO UPDATE SET
+                camera_name = excluded.camera_name,
+                camera_model = excluded.camera_model,
+                selected = excluded.selected,
+                updated_at = CURRENT_TIMESTAMP
+        ''', (
+            camera['camera_id'],
+            camera['camera_name'],
+            camera.get('camera_model', 'Unknown'),
+            1 if camera.get('selected', True) else 0
+        ))
+
+    conn.commit()
+    conn.close()
+    debug_print(f"Saved {len(cameras)} camera selections")
+
+
+def get_selected_cameras():
+    """Get list of selected cameras from database"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute('''
+        SELECT camera_id, camera_name, camera_model
+        FROM camera_selections
+        WHERE selected = 1
+        ORDER BY camera_name
+    ''')
+
+    rows = cursor.fetchall()
+    conn.close()
+
+    cameras = []
+    for row in rows:
+        cameras.append({
+            'camera_id': row[0],
+            'camera_name': row[1],
+            'camera_model': row[2]
+        })
+
+    return cameras
+
+
+def get_all_camera_selections():
+    """Get all camera selections (both selected and unselected)"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute('''
+        SELECT camera_id, camera_name, camera_model, selected
+        FROM camera_selections
+        ORDER BY camera_name
+    ''')
+
+    rows = cursor.fetchall()
+    conn.close()
+
+    cameras = []
+    for row in rows:
+        cameras.append({
+            'camera_id': row[0],
+            'camera_name': row[1],
+            'camera_model': row[2],
+            'selected': bool(row[3])
+        })
+
+    return cameras
+
+
+def update_camera_selection(camera_id, selected):
+    """Update whether a specific camera is selected"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute('''
+        UPDATE camera_selections
+        SET selected = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE camera_id = ?
+    ''', (1 if selected else 0, camera_id))
+
+    conn.commit()
+    conn.close()
+    debug_print(f"Updated camera {camera_id} selection to {selected}")
+
+
+# ====== SETTINGS FUNCTIONS =======
+def get_setting(key, default=None):
+    """Get a setting value from database"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute('SELECT value FROM settings WHERE key = ?', (key,))
+    row = cursor.fetchone()
+    conn.close()
+
+    return row[0] if row else default
+
+
+def set_setting(key, value):
+    """Save a setting value to database"""
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cursor.execute('''
+        INSERT INTO settings (key, value, updated_at)
+        VALUES (?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(key) DO UPDATE SET
+            value = excluded.value,
+            updated_at = CURRENT_TIMESTAMP
+    ''', (key, str(value)))
+
+    conn.commit()
+    conn.close()
+    debug_print(f"Set setting {key} = {value}")
+
+
+def has_completed_initial_processing():
+    """Check if initial 24-hour processing has been completed"""
+    return get_setting('initial_processing_done') == 'true'
+
+
+def mark_initial_processing_complete():
+    """Mark that initial 24-hour processing has been completed"""
+    set_setting('initial_processing_done', 'true')
+    debug_print("Marked initial processing as complete")

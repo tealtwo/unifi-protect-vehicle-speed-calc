@@ -1,0 +1,43 @@
+# Copyright ©️ Project Teal Lvbs. License Applies
+"""
+Configuration module for UniFi Protect Speed Monitor
+Contains all configuration constants and settings
+"""
+
+# ====== UNIFI PROTECT CONFIGURATION =======
+UNIFI_HOST = "https://192.168.173.165" # UniFi Protect Host Application
+UNIFI_USERNAME = "speed" # UniFi Protect Superuser Username
+UNIFI_PASSWORD = "Bubby123@123" # UniFi Protect Superuser Password
+API_KEY = "z-0FrfntnaCks_SvZoY5C0t0oy08HxDL" # UniFi Protect API Key
+
+# ====== SPEED MONITORING CONFIGURATION =======
+# Legacy configuration - will be replaced by database selection
+CAMERA_1_NAME = "Left Street AI Pro"
+CAMERA_2_NAME = "Right Street G5 Bullet"
+CAMERA_1_ID = "682a74d7003d4503e454e44b"
+CAMERA_2_ID = "66fb61fd01afbd03e400040d"
+
+DISTANCE_FEET = 1.46  # 17.5 inches between cameras
+VEHICLE_LENGTH = 15  # Average vehicle length in feet
+SPEED_MULTIPLIER = 16.0  # Multiplier to adjust calculated speeds
+
+# ====== AI DETECTION CONFIGURATION =======
+OLLAMA_HOST = "http://192.168.173.221:11434"
+OLLAMA_MODEL = "gemma3:12b"  # Vision model for image analysis
+
+# Detection processing intervals
+DETECTION_POLL_INTERVAL = 5  # seconds - check for new events in live mode (reduced from 30 for near-realtime)
+LIVE_DETECTION_WINDOW = 120  # minutes - process events from last 2 hours in background (increased to reduce missed events)
+INITIAL_PROCESSING_HOURS = 1  # hours - process last 1 hour on startup (runs EVERY startup to catch missed events)
+
+# ====== FILE PATHS =======
+THUMBNAIL_DIR = "static/thumbnails"
+DATABASE_PATH = "detections.db"
+
+# ====== WEB SERVER CONFIGURATION =======
+WEB_PORT = 8081
+DEFAULT_HOURS_BACK = 24
+
+# ====== SYSTEM CONFIGURATION =======
+VERIFY_SSL = False
+DEBUG = True
