@@ -92,7 +92,7 @@ def analyze_with_ollama(detection_type, image_path):
 
             try:
                 debug_print(f"Sending image to Ollama server {ollama_host} (attempt {attempt + 1}/{len(OLLAMA_HOSTS)}, detection type: {detection_type})")
-                response = requests.post(ollama_url, json=payload, timeout=60)
+                response = requests.post(ollama_url, json=payload, timeout=180)  # Increased to 3 minutes for slower models
 
                 if response.status_code == 200:
                     result = response.json()
