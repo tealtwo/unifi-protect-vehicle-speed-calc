@@ -31,7 +31,8 @@ def normalize_detection_type(detection_type):
         'person': 'person',
         'vehicle': 'vehicle',
         'animal': 'animal',
-        'package': 'package'
+        'package': 'package',
+        'face': 'face'
     }
     return type_map.get(detection_type, detection_type)
 

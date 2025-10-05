@@ -72,7 +72,8 @@ def analyze_with_ollama(detection_type, image_path):
             'person': 'a person',
             'vehicle': 'a vehicle',
             'animal': 'an animal',
-            'package': 'a package'
+            'package': 'a package',
+            'face': 'a face'
         }
         detection_name = type_names.get(detection_type, detection_type)
         prompt = f"You are analyzing a security camera detection. The camera detected: {detection_name}. Please describe what you see in this image in 1-2 sentences, focusing on what the detection captured, only output the description."

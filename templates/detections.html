@@ -115,12 +115,12 @@
         body.dark-mode .empty-text {
             color: #cbd5e0;
         }
-        body.dark-mode select, body.dark-mode input[type="number"] {
+        body.dark-mode select, body.dark-mode input[type="number"], body.dark-mode input[type="datetime-local"] {
             background: #1a202c;
             color: #e2e8f0;
             border-color: #4a5568;
         }
-        body.dark-mode select:focus, body.dark-mode input[type="number"]:focus {
+        body.dark-mode select:focus, body.dark-mode input[type="number"]:focus, body.dark-mode input[type="datetime-local"]:focus {
             border-color: #667eea;
         }
         .dark-mode-toggle {
@@ -171,7 +171,7 @@
         .button-back {
             background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
         }
-        select, input[type="number"] {
+        select, input[type="number"], input[type="datetime-local"] {
             padding: 10px 15px;
             border: 2px solid #e0e0e0;
             border-radius: 8px;
@@ -179,8 +179,11 @@
             outline: none;
             transition: border-color 0.3s;
         }
-        select:focus, input[type="number"]:focus {
+        select:focus, input[type="number"]:focus, input[type="datetime-local"]:focus {
             border-color: #667eea;
+        }
+        input[type="datetime-local"] {
+            min-width: 200px;
         }
         .stats {
             display: grid;
@@ -257,6 +260,7 @@
         .badge-animal { background: #E8F5E9; color: #388E3C; }
         .badge-package { background: #FCE4EC; color: #C2185B; }
         .badge-audio { background: #F3E5F5; color: #7B1FA2; }
+        .badge-face { background: #FFF9C4; color: #F57F17; }
         .badge-unknown { background: #F5F5F5; color: #757575; }
         .card-time {
             color: #999;
@@ -350,10 +354,14 @@
             .nav-left {
                 flex-wrap: wrap;
             }
-            .button, .dark-mode-toggle, select, input[type="number"] {
+            .button, .dark-mode-toggle, select, input[type="number"], input[type="datetime-local"] {
                 padding: 12px 16px;
                 font-size: 15px;
                 min-height: 44px; /* iOS touch target size */
+            }
+            input[type="datetime-local"] {
+                min-width: auto;
+                width: 100%;
             }
             .stats {
                 grid-template-columns: repeat(2, 1fr);
@@ -391,8 +399,12 @@
                     <option value="animal">Animal</option>
                     <option value="package">Package</option>
                     <option value="audio">Audio</option>
+                    <option value="face">Face</option>
                 </select>
-                <input type="number" id="hours" min="1" max="168" value="24" placeholder="Hours">
+                <input type="number" id="hours" min="1" max="168" value="1" placeholder="Hours">
+                <input type="datetime-local" id="date-from" placeholder="From Date">
+                <input type="datetime-local" id="date-to" placeholder="To Date">
+                <button class="button" onclick="clearDateFilters()">Clear Dates</button>
                 <button class="button" onclick="fetchDetections()">Refresh</button>
             </div>
             <div class="nav-right">
@@ -430,12 +442,16 @@
     </div>
 
     <script>
+        // Global storage for all detections
+        let allDetections = [];
+
         const detectionIcons = {
             'person': '👤',
             'vehicle': '🚗',
             'animal': '🐾',
             'package': '📦',
             'audio': '🔊',
+            'face': '😊',
             'unknown': '❓'
         };
 
@@ -467,7 +483,8 @@
                 'person': 'person',
                 'vehicle': 'vehicle',
                 'animal': 'animal',
-                'package': 'package'
+                'package': 'package',
+                'face': 'face'
             };
             return typeMap[type] || type;
         }
@@ -475,6 +492,29 @@
         function formatTimestamp(timestamp) {
             const date = new Date(timestamp * 1000);
             return date.toLocaleString();
+        }
+
+        function filterDetectionsByDate(detections) {
+            const dateFrom = document.getElementById('date-from').value;
+            const dateTo = document.getElementById('date-to').value;
+
+            if (!dateFrom && !dateTo) {
+                return detections; // No date filtering
+            }
+
+            let filtered = detections;
+
+            if (dateFrom) {
+                const fromTimestamp = new Date(dateFrom).getTime() / 1000;
+                filtered = filtered.filter(d => d.timestamp >= fromTimestamp);
+            }
+
+            if (dateTo) {
+                const toTimestamp = new Date(dateTo).getTime() / 1000;
+                filtered = filtered.filter(d => d.timestamp <= toTimestamp);
+            }
+
+            return filtered;
         }
 
         function fetchDetections() {
@@ -487,8 +527,14 @@
             fetch(`/api/detections?hours=${hours}&type=${type}`)
                 .then(response => response.json())
                 .then(data => {
-                    displayDetections(data.results);
-                    updateStats(data.results);
+                    // Store all detections globally
+                    allDetections = data.results;
+
+                    // Apply client-side date filtering
+                    const filtered = filterDetectionsByDate(allDetections);
+
+                    displayDetections(filtered);
+                    updateStats(filtered);
                 })
                 .catch(error => {
                     console.error('Error:', error);
@@ -601,6 +647,45 @@
                 });
         }
 
+        // Clear date filters
+        function clearDateFilters() {
+            document.getElementById('date-from').value = '';
+            document.getElementById('date-to').value = '';
+
+            // Save to localStorage
+            localStorage.removeItem('dateFrom');
+            localStorage.removeItem('dateTo');
+
+            // Re-filter and display
+            const filtered = filterDetectionsByDate(allDetections);
+            displayDetections(filtered);
+            updateStats(filtered);
+        }
+
+        // Apply date filters without fetching new data
+        function applyDateFilters() {
+            const dateFrom = document.getElementById('date-from').value;
+            const dateTo = document.getElementById('date-to').value;
+
+            // Save to localStorage
+            if (dateFrom) {
+                localStorage.setItem('dateFrom', dateFrom);
+            } else {
+                localStorage.removeItem('dateFrom');
+            }
+
+            if (dateTo) {
+                localStorage.setItem('dateTo', dateTo);
+            } else {
+                localStorage.removeItem('dateTo');
+            }
+
+            // Re-filter and display
+            const filtered = filterDetectionsByDate(allDetections);
+            displayDetections(filtered);
+            updateStats(filtered);
+        }
+
         // Dark mode toggle
         function toggleDarkMode() {
             const body = document.body;
@@ -627,6 +712,19 @@
             }
         }
 
+        // Load date filter preferences
+        function loadDateFilters() {
+            const dateFrom = localStorage.getItem('dateFrom');
+            const dateTo = localStorage.getItem('dateTo');
+
+            if (dateFrom) {
+                document.getElementById('date-from').value = dateFrom;
+            }
+            if (dateTo) {
+                document.getElementById('date-to').value = dateTo;
+            }
+        }
+
         // Auto-refresh every 30 seconds
         setInterval(fetchDetections, 30000);
 
@@ -640,6 +738,12 @@
         // Load on page load
         window.onload = function() {
             loadDarkMode();
+            loadDateFilters();
+
+            // Add event listeners for date inputs
+            document.getElementById('date-from').addEventListener('change', applyDateFilters);
+            document.getElementById('date-to').addEventListener('change', applyDateFilters);
+
             fetchDetections();
         };
     </script>
