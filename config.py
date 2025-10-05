@@ -5,7 +5,7 @@ Contains all configuration constants and settings
 """
 
 # ====== UNIFI PROTECT CONFIGURATION =======
-UNIFI_HOST = "https://192.168.173.165" # UniFi Protect Host Application
+UNIFI_HOST = "https://192.168.173.165" # UniFi Protect Host Application Internal (Local) Address
 UNIFI_USERNAME = "speed" # UniFi Protect Superuser Username
 UNIFI_PASSWORD = "Bubby123@123" # UniFi Protect Superuser Password
 API_KEY = "z-0FrfntnaCks_SvZoY5C0t0oy08HxDL" # UniFi Protect API Key
@@ -16,13 +16,17 @@ CAMERA_1_NAME = "Left Street AI Pro"
 CAMERA_2_NAME = "Right Street G5 Bullet"
 CAMERA_1_ID = "682a74d7003d4503e454e44b"
 CAMERA_2_ID = "66fb61fd01afbd03e400040d"
-
+# ====== WILL BE DEPRECATED ^^^^^^^^^^^ =======
 DISTANCE_FEET = 1.46  # 17.5 inches between cameras
 VEHICLE_LENGTH = 15  # Average vehicle length in feet
 SPEED_MULTIPLIER = 16.0  # Multiplier to adjust calculated speeds
 
 # ====== AI DETECTION CONFIGURATION =======
-OLLAMA_HOST = "http://192.168.173.221:11434"
+# Multiple Ollama servers for load balancing (will use round-robin with automatic failover)
+OLLAMA_HOSTS = [
+    "http://192.168.173.221:11434",
+    "http://192.168.173.196:11434"  # Second Ollama server
+]
 OLLAMA_MODEL = "gemma3:12b"  # Vision model for image analysis
 
 # Detection processing intervals
@@ -35,8 +39,33 @@ THUMBNAIL_DIR = "static/thumbnails"
 DATABASE_PATH = "detections.db"
 
 # ====== WEB SERVER CONFIGURATION =======
-WEB_PORT = 8081
+WEB_PORT = 8082
 DEFAULT_HOURS_BACK = 24
+
+# ====== SCRYPTED NVR CONFIGURATION =======
+SCRYPTED_BASE_URL = "https://home.teallvbs.xyz/endpoint/@scrypted/nvr/public/#/timeline" # Scrypted NVR server URL
+
+# Mapping of camera names to Scrypted camera IDs
+SCRYPTED_CAMERA_MAP = {
+    "Backyard G5 PTZ": 251,
+    "Front Yard G5 Bullet": 203,
+    "Left Street AI Pro": 216,
+    "Right Street G5 Bullet": 210,
+    "Right Side G5 Bullet": 211,
+    "Right Side G5 Bullet 2": 175,
+    "Shed G5 Bullet 2": 182,
+    "Shed G5 Bullet": 209,
+    "Backyard G5 Bullet": 208,
+    "Chimney G5 PTZ": 217,
+    "Left Side G5 Bullet": 207,
+    "Left Side G5 Bullet 2": 176,
+    "Driveway G3 Flex": 212,
+    "Living Room G4 Instant": 213,
+    "Server Room G3 Flex": 177,
+    "Neighbor Tree G6 Bullet": 239,
+    "Front Door G4 Doorbell Pro": 255,
+    "Front Yard Left G4 Instant": 263
+}
 
 # ====== SYSTEM CONFIGURATION =======
 VERIFY_SSL = False

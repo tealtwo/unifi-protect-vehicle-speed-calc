@@ -118,10 +118,17 @@ def process_smart_detections(hours_back=None, minutes_back=None, camera_filter=N
         # Analyze with Ollama
         ai_analysis = analyze_with_ollama(detection_type, thumbnail_path)
 
-        # Save to database
-        if save_detection(event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis):
+        # Check if AI analysis failed
+        analysis_failed = ai_analysis in ["Analysis failed", "Analysis unavailable"]
+        processed_flag = 0 if analysis_failed else 1
+
+        # Save to database (mark as unprocessed if analysis failed so it can be retried)
+        if save_detection(event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed_flag):
+            if analysis_failed:
+                debug_print(f"Detection {event_id} saved as UNPROCESSED (analysis failed, will retry)")
+            else:
+                debug_print(f"Successfully processed event {event_id}")
             processed_count += 1
-            debug_print(f"Successfully processed event {event_id}")
         else:
             skipped_count += 1
 

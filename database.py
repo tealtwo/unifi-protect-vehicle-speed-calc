@@ -65,29 +65,41 @@ def init_database():
 
 # ====== DETECTION FUNCTIONS =======
 def event_exists(event_id):
-    """Check if event already exists in database"""
+    """Check if event already exists in database AND is processed"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
-    cursor.execute('SELECT id FROM detections WHERE event_id = ?', (event_id,))
-    exists = cursor.fetchone() is not None
+    cursor.execute('SELECT processed FROM detections WHERE event_id = ?', (event_id,))
+    result = cursor.fetchone()
     conn.close()
-    return exists
+
+    # If doesn't exist, return False (will process)
+    if result is None:
+        return False
+
+    # If exists and processed=1, return True (skip it)
+    # If exists and processed=0, return False (retry it)
+    return result[0] == 1
 
 
-def save_detection(event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis):
-    """Save detection analysis to database"""
+def save_detection(event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed=1):
+    """Save detection analysis to database (or update if it exists and was unprocessed)"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     try:
         cursor.execute('''
             INSERT INTO detections (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-        ''', (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis))
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(event_id) DO UPDATE SET
+                ai_analysis = excluded.ai_analysis,
+                processed = excluded.processed,
+                thumbnail_path = excluded.thumbnail_path
+        ''', (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed))
         conn.commit()
-        debug_print(f"Saved detection {event_id} to database")
+        status = "processed" if processed else "unprocessed (will retry)"
+        debug_print(f"Saved detection {event_id} to database as {status}")
         return True
-    except sqlite3.IntegrityError:
-        debug_print(f"Detection {event_id} already exists in database")
+    except Exception as e:
+        debug_print(f"Error saving detection {event_id}: {str(e)}")
         return False
     finally:
         conn.close()

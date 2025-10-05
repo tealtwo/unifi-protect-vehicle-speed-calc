@@ -3,8 +3,23 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AI Smart Detections - UniFi Protect</title>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/static/manifest.json">
+
+    <!-- iOS PWA Support -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="UniFi AI Key">
+    <link rel="apple-touch-icon" href="/static/icon-192.png">
+    <link rel="apple-touch-icon" sizes="152x152" href="/static/icon-152.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icon-180.png">
+    <link rel="apple-touch-icon" sizes="167x167" href="/static/icon-167.png">
+
+    <!-- Theme color -->
+    <meta name="theme-color" content="#667eea">
     <style>
         * {
             box-sizing: border-box;
@@ -16,6 +31,10 @@
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             padding: 20px;
+            transition: background 0.3s ease;
+        }
+        body.dark-mode {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
         }
         .container {
             max-width: 1400px;
@@ -24,9 +43,30 @@
         h1 {
             color: white;
             text-align: center;
-            margin-bottom: 30px;
+            margin-bottom: 10px;
             font-size: 2.5em;
             text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .subtitle {
+            color: rgba(255, 255, 255, 0.9);
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 1em;
+            font-weight: 300;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding: 20px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9em;
+        }
+        .teal-gradient {
+            background: linear-gradient(90deg, #008080 0%, #20B2AA 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 600;
         }
         .nav-bar {
             background: white;
@@ -39,6 +79,63 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 15px;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        body.dark-mode .nav-bar {
+            background: #2d3748;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        body.dark-mode h1, body.dark-mode .subtitle, body.dark-mode .footer {
+            color: rgba(255, 255, 255, 0.95);
+        }
+        body.dark-mode .stat-card {
+            background: #2d3748;
+            color: #e2e8f0;
+        }
+        body.dark-mode .stat-label {
+            color: #a0aec0;
+        }
+        body.dark-mode .detection-card {
+            background: #2d3748;
+        }
+        body.dark-mode .card-camera {
+            color: #cbd5e0;
+        }
+        body.dark-mode .card-analysis {
+            background: #1a202c;
+            color: #e2e8f0;
+            border-left-color: #667eea;
+        }
+        body.dark-mode .card-time {
+            color: #a0aec0;
+        }
+        body.dark-mode .empty-state {
+            background: #2d3748;
+        }
+        body.dark-mode .empty-text {
+            color: #cbd5e0;
+        }
+        body.dark-mode select, body.dark-mode input[type="number"] {
+            background: #1a202c;
+            color: #e2e8f0;
+            border-color: #4a5568;
+        }
+        body.dark-mode select:focus, body.dark-mode input[type="number"]:focus {
+            border-color: #667eea;
+        }
+        .dark-mode-toggle {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .dark-mode-toggle:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
         }
         .nav-left {
             display: flex;
@@ -115,44 +212,44 @@
         }
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-            gap: 25px;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 15px;
             margin-bottom: 30px;
         }
         .detection-card {
             background: white;
-            border-radius: 12px;
+            border-radius: 8px;
             overflow: hidden;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            transition: transform 0.3s, box-shadow 0.3s;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
         }
         .detection-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            transform: translateY(-3px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.15);
         }
         .card-image {
             width: 100%;
-            height: 250px;
+            height: 180px;
             object-fit: cover;
-            border-bottom: 3px solid #667eea;
+            border-bottom: 2px solid #667eea;
         }
         .card-content {
-            padding: 20px;
+            padding: 12px;
         }
         .card-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 15px;
+            margin-bottom: 8px;
         }
         .detection-badge {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 8px 16px;
-            border-radius: 20px;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 15px;
             font-weight: 600;
-            font-size: 0.9em;
+            font-size: 0.8em;
             text-transform: capitalize;
         }
         .badge-person { background: #E3F2FD; color: #1976D2; }
@@ -163,22 +260,46 @@
         .badge-unknown { background: #F5F5F5; color: #757575; }
         .card-time {
             color: #999;
-            font-size: 0.85em;
+            font-size: 0.75em;
         }
         .card-camera {
             color: #666;
             font-weight: 600;
-            margin-bottom: 12px;
-            font-size: 0.95em;
+            margin-bottom: 8px;
+            font-size: 0.85em;
         }
         .card-analysis {
             color: #444;
-            line-height: 1.6;
-            font-size: 0.95em;
-            padding: 15px;
+            line-height: 1.4;
+            font-size: 0.85em;
+            padding: 10px;
             background: #f8f9fa;
-            border-radius: 8px;
-            border-left: 4px solid #667eea;
+            border-radius: 6px;
+            border-left: 3px solid #667eea;
+            margin-bottom: 8px;
+        }
+        .card-links {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .card-link {
+            display: inline-block;
+            padding: 6px 12px;
+            background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 0.8em;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .card-link:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        .card-link.scrypted {
+            background: linear-gradient(135deg, #9C27B0 0%, #7B1FA2 100%);
         }
         .loading {
             text-align: center;
@@ -202,25 +323,62 @@
             font-size: 1.2em;
         }
         @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
             .grid {
                 grid-template-columns: 1fr;
+                gap: 12px;
             }
             h1 {
                 font-size: 1.8em;
+                margin-bottom: 8px;
+            }
+            .subtitle {
+                font-size: 0.9em;
+                margin-bottom: 20px;
             }
             .nav-bar {
                 flex-direction: column;
                 align-items: stretch;
+                padding: 12px;
             }
             .nav-left, .nav-right {
                 justify-content: center;
+                width: 100%;
+            }
+            .nav-left {
+                flex-wrap: wrap;
+            }
+            .button, .dark-mode-toggle, select, input[type="number"] {
+                padding: 12px 16px;
+                font-size: 15px;
+                min-height: 44px; /* iOS touch target size */
+            }
+            .stats {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 12px;
+            }
+            .stat-card {
+                padding: 18px;
+            }
+            .stat-value {
+                font-size: 2em;
+            }
+            .card-links {
+                flex-direction: column;
+            }
+            .card-link {
+                text-align: center;
+                padding: 10px;
             }
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>🤖 AI Smart Detections</h1>
+        <h1>🔑 UniFi Protect "AI Key"</h1>
+        <div class="subtitle">UniFi Protect Smart Detection AI Processing</div>
 
         <div class="nav-bar">
             <div class="nav-left">
@@ -238,6 +396,7 @@
                 <button class="button" onclick="fetchDetections()">Refresh</button>
             </div>
             <div class="nav-right">
+                <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
                 <button class="button button-secondary" onclick="processHistorical()">Process Historical</button>
             </div>
         </div>
@@ -264,6 +423,10 @@
         <div id="detections-grid" class="grid">
             <div class="loading">Loading detections...</div>
         </div>
+
+        <div class="footer">
+            A part of <span class="teal-gradient">Teal Lvbs</span>
+        </div>
     </div>
 
     <script>
@@ -274,6 +437,28 @@
             'package': '📦',
             'audio': '🔊',
             'unknown': '❓'
+        };
+
+        // Scrypted camera mapping
+        const scryptedCameraMap = {
+            "Backyard G5 PTZ": 251,
+            "Front Yard G5 Bullet": 203,
+            "Left Street AI Pro": 216,
+            "Right Street G5 Bullet": 210,
+            "Right Side G5 Bullet": 211,
+            "Right Side G5 Bullet 2": 175,
+            "Shed G5 Bullet 2": 182,
+            "Shed G5 Bullet": 209,
+            "Backyard G5 Bullet": 208,
+            "Chimney G5 PTZ": 217,
+            "Left Side G5 Bullet": 207,
+            "Left Side G5 Bullet 2": 176,
+            "Driveway G3 Flex": 212,
+            "Living Room G4 Instant": 213,
+            "Server Room G3 Flex": 177,
+            "Neighbor Tree G6 Bullet": 239,
+            "Front Door G4 Doorbell Pro": 255,
+            "Front Yard Left G4 Instant": 263
         };
 
         function normalizeDetectionType(type) {
@@ -325,6 +510,18 @@
                 const badgeClass = 'badge-' + (normalizedType || 'unknown');
                 const thumbnailUrl = '/' + detection.thumbnail_path.replace(/\\/g, '/');
 
+                // Create UniFi Protect timeline link
+                const timestampMs = detection.timestamp * 1000;
+                const protectUrl = `https://ui.teallvbs.xyz/protect/timelapse/${detection.camera_id}?start=${timestampMs}`;
+
+                // Create Scrypted link if camera mapping exists
+                const scryptedCameraId = scryptedCameraMap[detection.camera_name];
+                let scryptedLink = '';
+                if (scryptedCameraId) {
+                    const scryptedUrl = `https://home.teallvbs.xyz/endpoint/@scrypted/nvr/public/#/timeline/${scryptedCameraId}?disableTransition=true&playbackTime=${timestampMs}`;
+                    scryptedLink = `<a href="${scryptedUrl}" target="_blank" class="card-link scrypted">📺 View in Scrypted</a>`;
+                }
+
                 return `
                     <div class="detection-card">
                         <img src="${thumbnailUrl}" class="card-image" alt="${normalizedType}" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27350%27 height=%27250%27%3E%3Crect fill=%27%23e0e0e0%27 width=%27350%27 height=%27250%27/%3E%3Ctext x=%2750%25%27 y=%2750%25%27 text-anchor=%27middle%27 fill=%27%23999%27 font-size=%2720%27%3ENo Image%3C/text%3E%3C/svg%3E'">
@@ -338,6 +535,10 @@
                             </div>
                             <div class="card-camera">📹 ${detection.camera_name}</div>
                             <div class="card-analysis">${detection.ai_analysis}</div>
+                            <div class="card-links">
+                                <a href="${protectUrl}" target="_blank" class="card-link">🎥 View in Protect</a>
+                                ${scryptedLink}
+                            </div>
                         </div>
                     </div>
                 `;
@@ -400,11 +601,47 @@
                 });
         }
 
+        // Dark mode toggle
+        function toggleDarkMode() {
+            const body = document.body;
+            const toggle = document.querySelector('.dark-mode-toggle');
+            body.classList.toggle('dark-mode');
+
+            // Save preference
+            if (body.classList.contains('dark-mode')) {
+                localStorage.setItem('darkMode', 'enabled');
+                toggle.textContent = '☀️';
+            } else {
+                localStorage.setItem('darkMode', 'disabled');
+                toggle.textContent = '🌙';
+            }
+        }
+
+        // Load dark mode preference
+        function loadDarkMode() {
+            const darkMode = localStorage.getItem('darkMode');
+            const toggle = document.querySelector('.dark-mode-toggle');
+            if (darkMode === 'enabled') {
+                document.body.classList.add('dark-mode');
+                toggle.textContent = '☀️';
+            }
+        }
+
         // Auto-refresh every 30 seconds
         setInterval(fetchDetections, 30000);
 
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/static/service-worker.js')
+                .then(reg => console.log('Service Worker registered'))
+                .catch(err => console.log('Service Worker registration failed:', err));
+        }
+
         // Load on page load
-        window.onload = fetchDetections;
+        window.onload = function() {
+            loadDarkMode();
+            fetchDetections();
+        };
     </script>
 </body>
 </html>

@@ -10,6 +10,9 @@ I built this tool to monitor traffic speeds on my street using my existing Ubiqu
 
 The algorithm uses the known length of average vehicles combined with the time they're visible to estimate speed.
 
+## DISCLAIMER (Well, not really):
+I am working on a much better version of this app, it will be the apart of the v2 release. This release will contain local-AI-image processing to describe what is happening in the image with support for Protect Smart Detections.
+
 ## Getting Started
 
 ### Docker (Recommended)

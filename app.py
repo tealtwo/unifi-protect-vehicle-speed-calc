@@ -33,6 +33,11 @@ def create_app():
     """Create and configure Flask application"""
     app = Flask(__name__)
 
+    # Disable template caching for development
+    app.config['TEMPLATES_AUTO_RELOAD'] = True
+    app.jinja_env.auto_reload = True
+    app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
+
     # Create templates
     create_html_templates()
 
