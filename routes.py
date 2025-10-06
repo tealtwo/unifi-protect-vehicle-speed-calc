@@ -13,9 +13,12 @@ from config import (
 )
 from database import (
     get_detections,
+    search_detections,
     save_camera_selections,
     get_selected_cameras,
-    get_all_camera_selections
+    get_all_camera_selections,
+    get_setting,
+    set_setting
 )
 from unifi_api import (
     get_all_cameras,
@@ -173,6 +176,45 @@ def register_routes(app):
             'filtered_cameras': camera_names
         })
 
+    @app.route('/api/detections/search')
+    def api_search_detections():
+        """API endpoint to search detections by AI description"""
+        search_query = request.args.get('q', '').strip()
+
+        if not search_query:
+            return jsonify({
+                'results': [],
+                'count': 0,
+                'search_query': '',
+                'error': 'No search query provided'
+            }), 400
+
+        try:
+            hours = int(request.args.get('hours', DEFAULT_HOURS_BACK))
+        except ValueError:
+            hours = DEFAULT_HOURS_BACK
+
+        detection_type = request.args.get('type', 'all')
+
+        # Get selected cameras to filter results
+        selected_cameras = get_selected_cameras()
+        camera_names = [cam['camera_name'] for cam in selected_cameras] if selected_cameras else None
+
+        # Search detections using FTS5
+        results = search_detections(
+            search_query=search_query,
+            hours_back=hours,
+            detection_type=detection_type,
+            camera_ids=camera_names
+        )
+
+        return jsonify({
+            'results': results,
+            'count': len(results),
+            'search_query': search_query,
+            'filtered_cameras': camera_names
+        })
+
     @app.route('/api/process-detections', methods=['POST'])
     def api_process_detections():
         """Manually trigger detection processing"""
@@ -265,6 +307,97 @@ def register_routes(app):
                 'count': len(cameras)
             })
         except Exception as e:
+            return jsonify({
+                'success': False,
+                'error': str(e)
+            }), 500
+
+    @app.route('/api/ai-provider')
+    def api_get_ai_provider():
+        """Get current AI provider setting"""
+        try:
+            from config import AI_PROVIDER
+            provider = get_setting('ai_provider', AI_PROVIDER)
+            return jsonify({
+                'success': True,
+                'provider': provider
+            })
+        except Exception as e:
+            debug_print(f"Error getting AI provider: {str(e)}")
+            return jsonify({
+                'success': False,
+                'error': str(e)
+            }), 500
+
+    @app.route('/api/ai-provider', methods=['POST'])
+    def api_set_ai_provider():
+        """Set AI provider preference"""
+        try:
+            data = request.json
+            provider = data.get('provider', 'ollama')
+
+            # Validate provider
+            if provider not in ['ollama', 'gemini']:
+                return jsonify({
+                    'success': False,
+                    'error': 'Invalid provider. Must be "ollama" or "gemini"'
+                }), 400
+
+            set_setting('ai_provider', provider)
+            debug_print(f"AI provider set to: {provider}")
+
+            return jsonify({
+                'success': True,
+                'provider': provider
+            })
+        except Exception as e:
+            debug_print(f"Error setting AI provider: {str(e)}")
+            return jsonify({
+                'success': False,
+                'error': str(e)
+            }), 500
+
+    @app.route('/api/parallel-processing')
+    def api_get_parallel_processing():
+        """Get current parallel processing setting"""
+        try:
+            enabled = get_setting('parallel_processing', 'false')
+            # Convert string to boolean
+            is_enabled = enabled.lower() == 'true' if isinstance(enabled, str) else bool(enabled)
+            return jsonify({
+                'success': True,
+                'enabled': is_enabled
+            })
+        except Exception as e:
+            debug_print(f"Error getting parallel processing: {str(e)}")
+            return jsonify({
+                'success': False,
+                'error': str(e)
+            }), 500
+
+    @app.route('/api/parallel-processing', methods=['POST'])
+    def api_set_parallel_processing():
+        """Set parallel processing preference"""
+        try:
+            data = request.json
+            enabled = data.get('enabled', False)
+
+            # Validate boolean
+            if not isinstance(enabled, bool):
+                return jsonify({
+                    'success': False,
+                    'error': 'Invalid value. Must be boolean'
+                }), 400
+
+            set_setting('parallel_processing', str(enabled).lower())
+            debug_print(f"Parallel processing set to: {enabled}")
+
+            return jsonify({
+                'success': True,
+                'enabled': enabled
+            })
+        except Exception as e:
+            debug_print(f"Error setting parallel processing: {str(e)}")
             return jsonify({
                 'success': False,
                 'error': str(e)

@@ -22,12 +22,23 @@ VEHICLE_LENGTH = 15  # Average vehicle length in feet
 SPEED_MULTIPLIER = 16.0  # Multiplier to adjust calculated speeds
 
 # ====== AI DETECTION CONFIGURATION =======
+# AI Provider Selection: "ollama" or "gemini"
+AI_PROVIDER = "ollama"  # Default to Ollama for local processing
+
+# Ollama Configuration (Local AI)
 # Multiple Ollama servers for load balancing (will use round-robin with automatic failover)
 OLLAMA_HOSTS = [
     "http://192.168.173.221:11434",
     "http://192.168.173.196:11434"  # Second Ollama server
 ]
 OLLAMA_MODEL = "gemma3:12b"  # Vision model for image analysis
+
+# Gemini API Configuration (Cloud AI)
+# Multiple API keys for load balancing (will use round-robin with automatic failover)
+# Single key format (backward compatible): GEMINI_API_KEYS = "your-key-here"
+# Multiple keys format: GEMINI_API_KEYS = ["key1", "key2"]
+GEMINI_API_KEYS = ["AIzaSyCjr7cAHpLYU3EQcE5Ku_lX2wfSPKoGIkY", "AIzaSyCilnBcY5egvuUgM-hUQI73sQyo7TGbPgY"]  # Get API keys from https://aistudio.google.com/app/apikey
+GEMINI_MODEL = "gemini-2.5-flash-lite"  # Options: gemini-2.5-flash-lite, gemini-2.5-flash, gemini-2.5-pro (latter two excessive)
 
 # Detection processing intervals
 DETECTION_POLL_INTERVAL = 5  # seconds - check for new events in live mode (reduced from 30 for near-realtime)
@@ -62,9 +73,9 @@ SCRYPTED_CAMERA_MAP = {
     "Driveway G3 Flex": 212,
     "Living Room G4 Instant": 213,
     "Server Room G3 Flex": 177,
-    "Neighbor Tree G6 Bullet": 239,
+    "Neighbor Left Tree G6 Bullet": 239,
     "Front Door G4 Doorbell Pro": 255,
-    "Front Yard Left G4 Instant": 263
+    "Front Yard (Left) G4 Instant": 263
 }
 
 # ====== SYSTEM CONFIGURATION =======

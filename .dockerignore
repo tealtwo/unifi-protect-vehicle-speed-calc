@@ -1,0 +1,49 @@
+# Python
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info
+dist
+build
+.venv
+venv
+env
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Docker
+dockerfile
+docker-compose.yml
+.dockerignore
+
+# Project specific
+*.db
+static/thumbnails/*
+!static/thumbnails/.gitkeep
+.env
+*.log
+
+# Misc
+README.md
+*.md
+unifi-speed-monitor/
+persist/
+key.png

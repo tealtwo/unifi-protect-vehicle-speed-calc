@@ -21,8 +21,12 @@ auth_cookies = {}
 
 
 def debug_print(message):
-    """Simple debug print function"""
-    print(f"[UNIFI DEBUG] {message}")
+    """Simple debug print function with encoding safety"""
+    try:
+        print(f"[UNIFI DEBUG] {message}")
+    except UnicodeEncodeError:
+        safe_message = str(message).encode('ascii', errors='replace').decode('ascii')
+        print(f"[UNIFI DEBUG] {safe_message}")
 
 
 def authenticate_with_protect():

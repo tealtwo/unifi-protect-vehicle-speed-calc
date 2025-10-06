@@ -15,6 +15,10 @@
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             padding: 20px;
+            transition: background 0.3s ease;
+        }
+        body.dark-mode {
+            background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
         }
         .container {
             max-width: 1200px;
@@ -38,6 +42,17 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 15px;
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+        }
+        body.dark-mode .nav-bar {
+            background: #2d3748;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .nav-left {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
         }
         .button {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -64,11 +79,37 @@
         .button-success {
             background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
         }
+        .dark-mode-toggle {
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            border: none;
+            padding: 10px 15px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 42px;
+            height: 42px;
+        }
+        .dark-mode-toggle:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(251, 191, 36, 0.4);
+        }
+        body.dark-mode .dark-mode-toggle {
+            background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+        }
         .content-card {
             background: white;
             padding: 30px;
             border-radius: 12px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+        }
+        body.dark-mode .content-card {
+            background: #2d3748;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
         }
         .info-box {
             background: #e3f2fd;
@@ -76,10 +117,19 @@
             border-radius: 8px;
             margin-bottom: 25px;
             border-left: 4px solid #2196F3;
+            transition: background 0.3s ease;
+        }
+        body.dark-mode .info-box {
+            background: #1e3a5f;
+            border-left-color: #60a5fa;
         }
         .info-box p {
             margin: 5px 0;
             color: #1565c0;
+            transition: color 0.3s ease;
+        }
+        body.dark-mode .info-box p {
+            color: #93c5fd;
         }
         .camera-grid {
             display: grid;
@@ -90,16 +140,30 @@
         .camera-card {
             background: #f8f9fa;
             padding: 20px;
-            border-radius: 8px;
+            border-radius: 12px;
             border: 2px solid #e0e0e0;
-            transition: all 0.3s;
+            transition: all 0.3s ease;
+        }
+        body.dark-mode .camera-card {
+            background: #1a202c;
+            border-color: #4a5568;
         }
         .camera-card.selected {
             border-color: #667eea;
             background: #f3f4ff;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+        }
+        body.dark-mode .camera-card.selected {
+            border-color: #9f7aea;
+            background: #2a2f4a;
+            box-shadow: 0 2px 8px rgba(159, 122, 234, 0.3);
         }
         .camera-card:hover {
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            transform: translateY(-2px);
+        }
+        body.dark-mode .camera-card:hover {
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
         }
         .camera-checkbox {
             display: flex;
@@ -111,18 +175,27 @@
             width: 20px;
             height: 20px;
             cursor: pointer;
+            accent-color: #667eea;
         }
         .camera-name {
             font-weight: 600;
             font-size: 1.1em;
             color: #2a3b4c;
             flex: 1;
+            transition: color 0.3s ease;
+        }
+        body.dark-mode .camera-name {
+            color: #e2e8f0;
         }
         .camera-model {
             color: #666;
             font-size: 0.9em;
             margin-top: 5px;
             margin-left: 32px;
+            transition: color 0.3s ease;
+        }
+        body.dark-mode .camera-model {
+            color: #a0aec0;
         }
         .camera-status {
             display: inline-block;
@@ -137,15 +210,34 @@
             background: #c8e6c9;
             color: #2e7d32;
         }
+        body.dark-mode .status-connected {
+            background: #1e4620;
+            color: #81c784;
+        }
         .status-disconnected {
             background: #ffcdd2;
             color: #c62828;
+        }
+        body.dark-mode .status-disconnected {
+            background: #5f1414;
+            color: #ef5350;
         }
         .loading {
             text-align: center;
             padding: 60px 20px;
             color: #666;
             font-size: 1.2em;
+            transition: color 0.3s ease;
+        }
+        body.dark-mode .loading {
+            color: #a0aec0;
+        }
+        h3 {
+            color: #2a3b4c;
+            transition: color 0.3s ease;
+        }
+        body.dark-mode h3 {
+            color: #e2e8f0;
         }
         .actions {
             display: flex;
@@ -156,18 +248,30 @@
             border-top: 2px solid #e0e0e0;
             flex-wrap: wrap;
             gap: 15px;
+            transition: border-color 0.3s ease;
+        }
+        body.dark-mode .actions {
+            border-top-color: #4a5568;
         }
         .selection-count {
             font-size: 1.1em;
             color: #666;
+            transition: color 0.3s ease;
+        }
+        body.dark-mode .selection-count {
+            color: #a0aec0;
         }
         .selection-count strong {
             color: #667eea;
             font-size: 1.3em;
         }
+        body.dark-mode .selection-count strong {
+            color: #9f7aea;
+        }
         .button-group {
             display: flex;
             gap: 10px;
+            flex-wrap: wrap;
         }
         .error-message {
             background: #ffebee;
@@ -176,6 +280,12 @@
             border-radius: 8px;
             margin-top: 20px;
             border-left: 4px solid #c62828;
+            transition: background 0.3s ease;
+        }
+        body.dark-mode .error-message {
+            background: #5f1414;
+            color: #ef5350;
+            border-left-color: #ef5350;
         }
         .success-message {
             background: #e8f5e9;
@@ -184,6 +294,12 @@
             border-radius: 8px;
             margin-top: 20px;
             border-left: 4px solid #4caf50;
+            transition: background 0.3s ease;
+        }
+        body.dark-mode .success-message {
+            background: #1e4620;
+            color: #81c784;
+            border-left-color: #66bb6a;
         }
     </style>
 </head>
@@ -192,8 +308,11 @@
         <h1>📹 Camera Selection</h1>
 
         <div class="nav-bar">
-            <a href="/" class="button">← Speed Monitor</a>
-            <a href="/detections" class="button">AI Detections →</a>
+            <div class="nav-left">
+                <a href="/" class="button">← Speed Monitor</a>
+                <a href="/detections" class="button">AI Detections →</a>
+            </div>
+            <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
         </div>
 
         <div class="content-card">
@@ -208,7 +327,7 @@
             </div>
 
             <div id="camera-list" style="display: none;">
-                <h3 style="margin-bottom: 15px; color: #2a3b4c;">Available Cameras</h3>
+                <h3 style="margin-bottom: 15px;">Available Cameras</h3>
                 <div id="camera-grid" class="camera-grid">
                     <!-- Cameras will be loaded here -->
                 </div>
@@ -231,6 +350,31 @@
 
     <script>
         let cameras = [];
+
+        // Dark mode functionality
+        function toggleDarkMode() {
+            const body = document.body;
+            const toggle = document.querySelector('.dark-mode-toggle');
+            body.classList.toggle('dark-mode');
+
+            // Save preference (same format as detections page)
+            if (body.classList.contains('dark-mode')) {
+                localStorage.setItem('darkMode', 'enabled');
+                toggle.textContent = '☀️';
+            } else {
+                localStorage.setItem('darkMode', 'disabled');
+                toggle.textContent = '🌙';
+            }
+        }
+
+        function loadDarkMode() {
+            const darkMode = localStorage.getItem('darkMode');
+            const toggle = document.querySelector('.dark-mode-toggle');
+            if (darkMode === 'enabled') {
+                document.body.classList.add('dark-mode');
+                toggle.textContent = '☀️';
+            }
+        }
 
         function updateSelectedCount() {
             const checkboxes = document.querySelectorAll('.camera-checkbox input[type="checkbox"]');
@@ -343,8 +487,11 @@
             });
         }
 
-        // Load cameras on page load
-        window.onload = loadCameras;
+        // Load dark mode and cameras on page load
+        window.onload = function() {
+            loadDarkMode();
+            loadCameras();
+        };
     </script>
 </body>
 </html>

@@ -1,0 +1,16 @@
+# UniFi Protect AI Key - Docker Compose
+
+services:
+  unifi-ai-key:
+    build: .
+    container_name: unifi-ai-key
+    ports:
+      - "8081:8082"
+    volumes:
+      # Persist database and thumbnails (bind mounts)
+      - ./persist/detections.db:/app/detections.db
+      - ./persist/thumbnails:/app/static/thumbnails
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    network_mode: bridge

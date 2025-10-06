@@ -11,8 +11,12 @@ from config import DATABASE_PATH, THUMBNAIL_DIR
 
 
 def debug_print(message):
-    """Simple debug print function"""
-    print(f"[DB DEBUG] {message}")
+    """Simple debug print function with encoding safety"""
+    try:
+        print(f"[DB DEBUG] {message}")
+    except UnicodeEncodeError:
+        safe_message = str(message).encode('ascii', errors='replace').decode('ascii')
+        print(f"[DB DEBUG] {safe_message}")
 
 
 def init_database():
@@ -35,6 +39,45 @@ def init_database():
             processed INTEGER DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
+    ''')
+
+    # Create FTS5 virtual table for full-text search on AI descriptions
+    cursor.execute('''
+        CREATE VIRTUAL TABLE IF NOT EXISTS detections_fts USING fts5(
+            event_id,
+            ai_analysis,
+            content='detections',
+            content_rowid='id'
+        )
+    ''')
+
+    # Create triggers to keep FTS table in sync with detections table
+    # Trigger for INSERT
+    cursor.execute('''
+        CREATE TRIGGER IF NOT EXISTS detections_ai_insert AFTER INSERT ON detections
+        WHEN new.processed = 1 AND new.ai_analysis IS NOT NULL
+        BEGIN
+            INSERT INTO detections_fts(rowid, event_id, ai_analysis)
+            VALUES (new.id, new.event_id, new.ai_analysis);
+        END
+    ''')
+
+    # Trigger for UPDATE
+    cursor.execute('''
+        CREATE TRIGGER IF NOT EXISTS detections_ai_update AFTER UPDATE ON detections
+        WHEN new.processed = 1 AND new.ai_analysis IS NOT NULL
+        BEGIN
+            INSERT OR REPLACE INTO detections_fts(rowid, event_id, ai_analysis)
+            VALUES (new.id, new.event_id, new.ai_analysis);
+        END
+    ''')
+
+    # Trigger for DELETE
+    cursor.execute('''
+        CREATE TRIGGER IF NOT EXISTS detections_ai_delete AFTER DELETE ON detections
+        BEGIN
+            DELETE FROM detections_fts WHERE rowid = old.id;
+        END
     ''')
 
     # Create camera_selections table for storing which cameras to monitor
@@ -113,7 +156,7 @@ def get_detections(hours_back=24, detection_type=None, camera_ids=None):
     cutoff_time = int((datetime.now() - timedelta(hours=hours_back)).timestamp())
 
     query = '''
-        SELECT event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis
+        SELECT event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed
         FROM detections
         WHERE timestamp >= ?
     '''
@@ -144,10 +187,83 @@ def get_detections(hours_back=24, detection_type=None, camera_ids=None):
             'camera_name': row[3],
             'detection_type': row[4],
             'thumbnail_path': row[5],
-            'ai_analysis': row[6]
+            'ai_analysis': row[6],
+            'processed': row[7]
         })
 
     return results
+
+
+def search_detections(search_query, hours_back=24, detection_type=None, camera_ids=None):
+    """
+    Search detections using full-text search on AI descriptions
+    Only searches processed detections (processed=1)
+
+    Args:
+        search_query: Search terms (e.g., "red toyota", "parked car")
+        hours_back: Number of hours to search back (default: 24)
+        detection_type: Filter by detection type (optional)
+        camera_ids: Filter by camera names (optional)
+
+    Returns:
+        List of matching detections with AI analysis
+    """
+    if not search_query or not search_query.strip():
+        return []
+
+    conn = sqlite3.connect(DATABASE_PATH)
+    cursor = conn.cursor()
+
+    cutoff_time = int((datetime.now() - timedelta(hours=hours_back)).timestamp())
+
+    # Use FTS5 to search AI descriptions
+    # Join with detections table to get full detection info
+    query = '''
+        SELECT d.event_id, d.timestamp, d.camera_id, d.camera_name, d.detection_type,
+               d.thumbnail_path, d.ai_analysis, d.processed
+        FROM detections d
+        INNER JOIN detections_fts fts ON d.id = fts.rowid
+        WHERE fts.ai_analysis MATCH ?
+        AND d.timestamp >= ?
+        AND d.processed = 1
+    '''
+    params = [search_query, cutoff_time]
+
+    if detection_type and detection_type != "all":
+        query += ' AND d.detection_type = ?'
+        params.append(detection_type)
+
+    if camera_ids:
+        placeholders = ','.join('?' * len(camera_ids))
+        query += f' AND d.camera_name IN ({placeholders})'
+        params.extend(camera_ids)
+
+    query += ' ORDER BY d.timestamp DESC'
+
+    try:
+        cursor.execute(query, params)
+        rows = cursor.fetchall()
+        conn.close()
+
+        results = []
+        for row in rows:
+            results.append({
+                'event_id': row[0],
+                'timestamp': row[1],
+                'camera_id': row[2],
+                'camera_name': row[3],
+                'detection_type': row[4],
+                'thumbnail_path': row[5],
+                'ai_analysis': row[6],
+                'processed': row[7]
+            })
+
+        debug_print(f"Search for '{search_query}' returned {len(results)} results")
+        return results
+    except Exception as e:
+        debug_print(f"Error in search_detections: {str(e)}")
+        conn.close()
+        return []
 
 
 # ====== CAMERA SELECTION FUNCTIONS =======
