@@ -1,7 +1,7 @@
 # Copyright ©️ Project Teal Lvbs. License Applies
 """
 Detection Processor module
-Handles smart detection processing with live and historical modes
+Handles smart detection processing
 """
 
 import time
@@ -24,7 +24,6 @@ from ollama_api import save_thumbnail, analyze_image, GEMINI_API_KEYS as GEMINI_
 
 
 def debug_print(message):
-    """Simple debug print function with encoding safety"""
     try:
         print(f"[PROCESSOR DEBUG] {message}")
     except UnicodeEncodeError:
@@ -33,7 +32,6 @@ def debug_print(message):
 
 
 def normalize_detection_type(detection_type):
-    """Normalize detection type names for better display"""
     type_map = {
         'alrmSpeak': 'audio',
         'alrmBark': 'bark',
@@ -49,15 +47,6 @@ def normalize_detection_type(detection_type):
 
 
 def process_single_detection(event):
-    """
-    Process a single detection event
-
-    Args:
-        event: Detection event dictionary
-
-    Returns:
-        Tuple of (success: bool, event_id: str, message: str)
-    """
     event_id = event.get("id")
     if not event_id:
         return False, None, "No event ID"
@@ -100,17 +89,8 @@ def process_single_detection(event):
 
 
 def process_smart_detections(hours_back=None, minutes_back=None, camera_filter=None):
-    """
-    Process smart detection events and analyze with AI
+   # Process smart detection events and analyze with AI
 
-    Args:
-        hours_back: Number of hours to look back (default: None, uses live window)
-        minutes_back: Number of minutes to look back (overrides hours_back if specified)
-        camera_filter: List of camera names to filter (None = process all cameras)
-
-    Returns:
-        Tuple of (processed_count, skipped_count)
-    """
     # Determine time window
     if minutes_back is not None:
         debug_print(f"Processing detections from the last {minutes_back} minutes")
@@ -254,10 +234,6 @@ def process_smart_detections(hours_back=None, minutes_back=None, camera_filter=N
 
 
 def run_initial_processing():
-    """
-    Run initial historical processing on startup
-    Always runs to catch events that happened while app was down
-    """
     debug_print(f"Starting initial {INITIAL_PROCESSING_HOURS}-hour historical processing")
     debug_print("This runs EVERY startup to catch any events missed during downtime")
     processed, skipped = process_smart_detections(hours_back=INITIAL_PROCESSING_HOURS)
@@ -267,29 +243,15 @@ def run_initial_processing():
 
 
 def run_live_processing():
-    """Run live processing (last few minutes only)"""
     return process_smart_detections(minutes_back=LIVE_DETECTION_WINDOW)
 
 
 def run_manual_historical_processing(hours_back):
-    """
-    Run manual historical processing for a specified time period
-
-    Args:
-        hours_back: Number of hours to process
-
-    Returns:
-        Tuple of (processed_count, skipped_count)
-    """
     debug_print(f"Starting manual historical processing for {hours_back} hours")
     return process_smart_detections(hours_back=hours_back)
 
 
 def detection_processor_loop():
-    """
-    Background thread that processes detections every DETECTION_POLL_INTERVAL seconds
-    Only processes recent events (LIVE_DETECTION_WINDOW) in live mode
-    """
     debug_print("Detection processor thread started")
 
     # Wait a bit for the system to fully initialize

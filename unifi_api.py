@@ -21,7 +21,6 @@ auth_cookies = {}
 
 
 def debug_print(message):
-    """Simple debug print function with encoding safety"""
     try:
         print(f"[UNIFI DEBUG] {message}")
     except UnicodeEncodeError:
@@ -30,7 +29,6 @@ def debug_print(message):
 
 
 def authenticate_with_protect():
-    """Authenticate with UniFi Protect using available methods"""
     global auth_cookies
 
     # Try API key authentication first
@@ -108,7 +106,6 @@ def authenticate_with_protect():
 
 
 def get_all_cameras():
-    """Fetch all cameras from UniFi Protect"""
     if not authenticate_with_protect():
         debug_print("Authentication failed, cannot get cameras")
         return []
@@ -153,7 +150,6 @@ def get_all_cameras():
 
 
 def get_camera_ids_from_protect():
-    """Get camera IDs for legacy speed monitoring (backwards compatibility)"""
     if CAMERA_1_ID and CAMERA_2_ID:
         debug_print("Using manually configured camera IDs")
         return {
@@ -188,7 +184,6 @@ def get_camera_ids_from_protect():
 
 
 def get_camera_name_by_id(camera_id):
-    """Get camera name from camera ID"""
     if not authenticate_with_protect():
         return "Unknown Camera"
 
@@ -208,13 +203,6 @@ def get_camera_name_by_id(camera_id):
 
 
 def get_smart_detection_events(hours_back=24, minutes_back=None):
-    """
-    Fetch smart detection events from UniFi Protect
-
-    Args:
-        hours_back: Number of hours to look back (default: 24)
-        minutes_back: If specified, overrides hours_back to look back this many minutes
-    """
     if not authenticate_with_protect():
         debug_print("Authentication failed, cannot get smart detection events")
         return []
@@ -280,7 +268,6 @@ def get_smart_detection_events(hours_back=24, minutes_back=None):
 
 
 def get_motion_events(cam_id, hours_back=1):
-    """Get motion events for a specific camera (for speed monitoring)"""
     if not cam_id:
         debug_print("Invalid camera ID")
         return []
@@ -330,7 +317,6 @@ def get_motion_events(cam_id, hours_back=1):
 
 
 def get_event_thumbnail(event_id):
-    """Download thumbnail image for an event"""
     if not authenticate_with_protect():
         debug_print("Authentication failed, cannot get thumbnail")
         return None
@@ -351,7 +337,7 @@ def get_event_thumbnail(event_id):
 
 
 def calculate_speed_from_detection_duration(event, vehicle_length=VEHICLE_LENGTH, multiplier=SPEED_MULTIPLIER):
-    """Calculate speed from event duration (for speed monitoring)"""
+# ====== TO BE DEPRECATED ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     try:
         start_time = event["start"] / 1000  # Convert from ms to seconds
         end_time = None
@@ -378,3 +364,4 @@ def calculate_speed_from_detection_duration(event, vehicle_length=VEHICLE_LENGTH
     except Exception as e:
         debug_print(f"Error in speed calculation: {str(e)}")
         return None
+# ====== TO BE DEPRECATED ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -1,7 +1,7 @@
 # Copyright ©️ Project Teal Lvbs. License Applies
 """
 Database module for UniFi Protect Speed Monitor
-Handles all database operations including detections and camera selections
+Handles all database operations including detections storage and camera selection storage
 """
 
 import sqlite3
@@ -18,7 +18,6 @@ except ImportError:
 
 
 def debug_print(message):
-    """Simple debug print function with encoding safety"""
     try:
         print(f"[DB DEBUG] {message}")
     except UnicodeEncodeError:
@@ -27,7 +26,6 @@ def debug_print(message):
 
 
 def init_database():
-    """Initialize the SQLite database with all required tables"""
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
@@ -124,7 +122,6 @@ def init_database():
 
 # ====== DETECTION FUNCTIONS =======
 def event_exists(event_id):
-    """Check if event already exists in database AND is processed"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     cursor.execute('SELECT processed FROM detections WHERE event_id = ?', (event_id,))
@@ -141,7 +138,6 @@ def event_exists(event_id):
 
 
 def save_detection(event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed=1):
-    """Save detection analysis to database (or update if it exists and was unprocessed)"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     try:
@@ -182,7 +178,6 @@ def save_detection(event_id, timestamp, camera_id, camera_name, detection_type, 
 
 
 def get_detections(hours_back=24, detection_type=None, camera_ids=None):
-    """Retrieve detections from database with optional filtering"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
@@ -229,19 +224,9 @@ def get_detections(hours_back=24, detection_type=None, camera_ids=None):
 
 
 def search_detections(search_query, hours_back=24, detection_type=None, camera_ids=None):
-    """
-    Search detections using full-text search on AI descriptions
-    Only searches processed detections (processed=1)
+   # Search detections using full-text search on AI descriptions
+   # Only searches processed detections (processed=1)
 
-    Args:
-        search_query: Search terms (e.g., "red toyota", "parked car")
-        hours_back: Number of hours to search back (default: 24)
-        detection_type: Filter by detection type (optional)
-        camera_ids: Filter by camera names (optional)
-
-    Returns:
-        List of matching detections with AI analysis
-    """
     if not search_query or not search_query.strip():
         return []
 
@@ -303,10 +288,6 @@ def search_detections(search_query, hours_back=24, detection_type=None, camera_i
 
 # ====== CAMERA SELECTION FUNCTIONS =======
 def save_camera_selections(cameras):
-    """
-    Save or update camera selections in database
-    cameras: list of dicts with keys: camera_id, camera_name, camera_model, selected
-    """
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
@@ -332,7 +313,6 @@ def save_camera_selections(cameras):
 
 
 def get_selected_cameras():
-    """Get list of selected cameras from database"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
@@ -358,7 +338,6 @@ def get_selected_cameras():
 
 
 def get_all_camera_selections():
-    """Get all camera selections (both selected and unselected)"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
@@ -384,7 +363,6 @@ def get_all_camera_selections():
 
 
 def update_camera_selection(camera_id, selected):
-    """Update whether a specific camera is selected"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
@@ -401,7 +379,6 @@ def update_camera_selection(camera_id, selected):
 
 # ====== SETTINGS FUNCTIONS =======
 def get_setting(key, default=None):
-    """Get a setting value from database"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
@@ -413,7 +390,6 @@ def get_setting(key, default=None):
 
 
 def set_setting(key, value):
-    """Save a setting value to database"""
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
 
@@ -431,11 +407,9 @@ def set_setting(key, value):
 
 
 def has_completed_initial_processing():
-    """Check if initial 24-hour processing has been completed"""
     return get_setting('initial_processing_done') == 'true'
 
 
 def mark_initial_processing_complete():
-    """Mark that initial 24-hour processing has been completed"""
     set_setting('initial_processing_done', 'true')
     debug_print("Marked initial processing as complete")

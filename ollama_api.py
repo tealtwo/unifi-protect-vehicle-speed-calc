@@ -1,7 +1,7 @@
 # Copyright ©️ Project Teal Lvbs. License Applies
 """
 AI API module
-Handles AI analysis of detection images using Ollama (local) or Gemini (cloud)
+Handles AI analysis of detection images using Ollama or Gemini
 """
 
 import requests
@@ -36,7 +36,6 @@ _gemini_key_lock = threading.Lock()
 
 
 def debug_print(message):
-    """Simple debug print function with encoding safety"""
     try:
         print(f"[OLLAMA DEBUG] {message}")
     except UnicodeEncodeError:
@@ -46,7 +45,6 @@ def debug_print(message):
 
 
 def get_next_ollama_host():
-    """Get next Ollama host using round-robin load balancing (or first host if parallel is disabled)"""
     global _server_index
 
     # Check if parallel processing is enabled
@@ -65,7 +63,6 @@ def get_next_ollama_host():
 
 
 def get_next_gemini_api_key():
-    """Get next Gemini API key using round-robin load balancing (or first key if parallel is disabled)"""
     global _gemini_key_index
 
     # Check if parallel processing is enabled
@@ -84,7 +81,6 @@ def get_next_gemini_api_key():
 
 
 def save_thumbnail(event_id, image_data):
-    """Save thumbnail image to disk (always unencrypted for AI analysis)"""
     if not image_data:
         return None
 
@@ -103,16 +99,6 @@ def save_thumbnail(event_id, image_data):
 
 
 def analyze_with_gemini(detection_type, image_path):
-    """
-    Send image to Google Gemini API for AI analysis with load balancing and failover
-
-    Args:
-        detection_type: Type of detection (person, vehicle, animal, etc.)
-        image_path: Path to the thumbnail image (may be encrypted .enc file)
-
-    Returns:
-        AI analysis text or error message
-    """
     if not GEMINI_API_KEYS or len(GEMINI_API_KEYS) == 0:
         return "Analysis failed: Gemini API key not configured in config.py"
 
@@ -135,7 +121,7 @@ def analyze_with_gemini(detection_type, image_path):
             'face': 'a face'
         }
         detection_name = type_names.get(detection_type, detection_type)
-        prompt = f"You are analyzing a security camera detection. The camera detected: {detection_name}. Please describe what you see in this image in 1-2 sentences, focusing on what the detection captured, only output the description, if the detection type is a vehicle, output the color, and if possible the make and model of the vehicle as well."
+        prompt = f"You are analyzing a security camera detection. The camera detected: {detection_name}. Please describe what you see in this image in 1-2 sentences, focusing on what the detection captured, only output the description, if the detection type is a vehicle, output the color, and if possible the make and model of the vehicle as well,  if the detection is Audio or Alrm describe anything of note you see otherwise state it is an Audio Detection."
 
         payload = {
             "contents": [{
@@ -208,16 +194,6 @@ def analyze_with_gemini(detection_type, image_path):
 
 
 def analyze_with_ollama(detection_type, image_path):
-    """
-    Send image to Ollama for AI analysis with load balancing and failover
-
-    Args:
-        detection_type: Type of detection (person, vehicle, animal, etc.)
-        image_path: Path to the thumbnail image (may be encrypted .enc file)
-
-    Returns:
-        AI analysis text or error message
-    """
     try:
         # Read image data (always unencrypted)
         with open(image_path, 'rb') as f:
@@ -238,7 +214,7 @@ def analyze_with_ollama(detection_type, image_path):
             'face': 'a face'
         }
         detection_name = type_names.get(detection_type, detection_type)
-        prompt = f"You are analyzing a security camera detection. The camera detected: {detection_name}. Please describe what you see in this image in 1-2 sentences, focusing on what the detection captured, only output the description, if the detection type is a vehicle, output the color, and if possible the make and model of the vehicle as well."
+        prompt = f"You are analyzing a security camera detection. The camera detected: {detection_name}. Please describe what you see in this image in 1-2 sentences, focusing on what the detection captured, only output the description, if the detection type is a vehicle, output the color, and if possible the make and model of the vehicle as well, if the detection is Audio or Alrm describe anything of note you see otherwise state it is an Audio Detection."
 
         payload = {
             "model": OLLAMA_MODEL,
@@ -296,17 +272,6 @@ def analyze_with_ollama(detection_type, image_path):
 
 
 def analyze_image(detection_type, image_path, provider=None):
-    """
-    Analyze image using the configured AI provider (Ollama or Gemini)
-
-    Args:
-        detection_type: Type of detection (person, vehicle, animal, etc.)
-        image_path: Path to the thumbnail image
-        provider: Override AI provider ("ollama" or "gemini"), defaults to database setting or config
-
-    Returns:
-        AI analysis text or error message
-    """
     # Priority: function parameter > database setting > config file
     if provider:
         selected_provider = provider

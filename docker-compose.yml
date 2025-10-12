@@ -1,4 +1,4 @@
-# UniFi Protect AI Key - Docker Compose
+# UniFi Protect AI Processor - Docker Compose
 
 services:
   unifi-ai-key:

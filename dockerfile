@@ -1,4 +1,4 @@
-# UniFi Protect AI Key - Dockerfile
+# UniFi Protect AI Processor - Dockerfile
 FROM python:3.11-slim
 
 # Set working directory

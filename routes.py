@@ -60,7 +60,6 @@ def debug_print(message):
 
 
 def process_events(hours_back=DEFAULT_HOURS_BACK, vehicle_length=VEHICLE_LENGTH, speed_multiplier=SPEED_MULTIPLIER):
-    """Process speed monitoring events (legacy functionality)"""
     global speed_results, camera_ids, last_update_time, debug_logs
 
     debug_print(f"Processing events from the past {hours_back} hours")
@@ -113,7 +112,6 @@ def process_events(hours_back=DEFAULT_HOURS_BACK, vehicle_length=VEHICLE_LENGTH,
 
 
 def require_auth(f):
-    """Decorator to require authentication for routes"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
         # Always require authentication (encryption flag only controls data encryption, not auth)
@@ -158,7 +156,6 @@ def require_auth(f):
 
 
 def register_routes(app):
-    """Register all Flask routes"""
 
     @app.route('/')
     def index():
@@ -172,12 +169,10 @@ def register_routes(app):
     # ====== AUTHENTICATION ROUTES =======
     @app.route('/login')
     def login_page():
-        """Serve login page"""
         return render_template('login.html')
 
     @app.route('/api/login', methods=['POST'])
     def api_login():
-        """Handle login requests"""
         if not CRYPTO_AVAILABLE:
             return jsonify({'success': False, 'error': 'Authentication system not available'}), 500
 
@@ -252,7 +247,6 @@ def register_routes(app):
 
     @app.route('/api/logout', methods=['POST'])
     def api_logout():
-        """Handle logout requests"""
         response = make_response(jsonify({'success': True}))
         response.set_cookie('session_token', '', max_age=0)
         debug_print("User logged out")
@@ -260,7 +254,6 @@ def register_routes(app):
 
     @app.route('/api/verify-session')
     def api_verify_session():
-        """Verify current session is valid"""
         if not ENCRYPTION_ENABLED or not CRYPTO_AVAILABLE:
             return jsonify({'success': True, 'authenticated': False, 'encryption_disabled': True})
 
@@ -327,19 +320,16 @@ def register_routes(app):
     @app.route('/detections')
     @require_auth
     def detections_page():
-        """Serve the AI detections page"""
         return render_template('detections.html')
 
     @app.route('/camera-select')
     @require_auth
     def camera_select_page():
-        """Serve the camera selection page"""
         return render_template('camera_select.html')
 
     @app.route('/api/detections')
     @require_auth
     def api_detections():
-        """API endpoint to get detection analysis data"""
         try:
             hours = int(request.args.get('hours', DEFAULT_HOURS_BACK))
         except ValueError:
@@ -367,7 +357,6 @@ def register_routes(app):
     @app.route('/api/detections/search')
     @require_auth
     def api_search_detections():
-        """API endpoint to search detections by AI description"""
         search_query = request.args.get('q', '').strip()
 
         if not search_query:
@@ -407,7 +396,6 @@ def register_routes(app):
     @app.route('/api/process-detections', methods=['POST'])
     @require_auth
     def api_process_detections():
-        """Manually trigger detection processing"""
         try:
             # Get hours parameter from request
             hours = request.json.get('hours', 24) if request.json else 24
@@ -429,7 +417,6 @@ def register_routes(app):
 
     @app.route('/api/cameras')
     def api_cameras():
-        """Get all available cameras from UniFi Protect"""
         try:
             cameras = get_all_cameras()
 
@@ -454,7 +441,6 @@ def register_routes(app):
 
     @app.route('/api/cameras/select', methods=['POST'])
     def api_select_cameras():
-        """Update selected cameras"""
         try:
             data = request.json
             selected_camera_ids = data.get('camera_ids', [])
@@ -488,7 +474,6 @@ def register_routes(app):
 
     @app.route('/api/cameras/selected')
     def api_selected_cameras():
-        """Get currently selected cameras"""
         try:
             cameras = get_selected_cameras()
             return jsonify({
@@ -504,7 +489,6 @@ def register_routes(app):
 
     @app.route('/api/ai-provider')
     def api_get_ai_provider():
-        """Get current AI provider setting"""
         try:
             from config import AI_PROVIDER
             provider = get_setting('ai_provider', AI_PROVIDER)
@@ -521,7 +505,6 @@ def register_routes(app):
 
     @app.route('/api/ai-provider', methods=['POST'])
     def api_set_ai_provider():
-        """Set AI provider preference"""
         try:
             data = request.json
             provider = data.get('provider', 'ollama')
@@ -549,7 +532,6 @@ def register_routes(app):
 
     @app.route('/api/parallel-processing')
     def api_get_parallel_processing():
-        """Get current parallel processing setting"""
         try:
             enabled = get_setting('parallel_processing', 'false')
             # Convert string to boolean
@@ -567,7 +549,6 @@ def register_routes(app):
 
     @app.route('/api/parallel-processing', methods=['POST'])
     def api_set_parallel_processing():
-        """Set parallel processing preference"""
         try:
             data = request.json
             enabled = data.get('enabled', False)
@@ -596,5 +577,4 @@ def register_routes(app):
     @app.route('/static/thumbnails/<path:filename>')
     @require_auth
     def serve_thumbnail(filename):
-        """Serve thumbnail images (encrypted if encryption is enabled)"""
         return send_from_directory(THUMBNAIL_DIR, filename)
