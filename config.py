@@ -51,8 +51,8 @@ AI_PROVIDER = "ollama"  # Default to Ollama for local processing
 # Ollama Configuration
 # Multiple Ollama servers for load balancing (will use round-robin with automatic failover)
 OLLAMA_HOSTS = [
-    "http://192.168.173.221:11434",
-    "http://192.168.173.196:11434"
+    "http://:11434",
+    "http://:11434"
 ]
 OLLAMA_MODEL = "gemma3:12b"  # Vision model for image analysis (default gemma3 12b)
 
