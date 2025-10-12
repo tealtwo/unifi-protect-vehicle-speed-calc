@@ -15,9 +15,16 @@ I am working on a much better version of this app, it will be the apart of the v
 
 ## Getting Started
 
-### Docker (Recommended)
+### Quick Start (Recommended)
 
-The easiest way to run this app is with Docker:
+1. Fill out the configuration in `config.py` with your UniFi Protect credentials and settings
+2. Run the deployment script: `./deploy.sh`
+
+The app will be available at http://localhost:8081/detections
+
+### Docker (Manual)
+
+If you prefer to use Docker manually:
 
 ```bash
 # Build the Docker image
@@ -33,26 +40,35 @@ The app will be available at http://localhost:8081 or http://yourlocalip:8081
 
 1. Clone this repo
 2. Install requirements: `pip install -r requirements.txt`
-3. Edit the configuration variables in `app.py`
+3. Edit the configuration variables in `config.py`
 4. Run it: `python app.py`
 
 ## Configuration
 
-All configuration is done directly in the `app.py` file. Edit these variables:
+All configuration is done in the `config.py` file. Edit these variables:
 
 ```python
-# ====== CONFIGURATION =======
-UNIFI_HOST = "https://protecthostaddress"  # Your Protect host
-UNIFI_USERNAME = "superadminusername"  # Add your username here (user must be local AND superadmin)
-UNIFI_PASSWORD = "superadminpassword"  # Add your password here
-API_KEY = "protectapikey"  # Your UniFi Protect API key
-# Camera names and IDs
-CAMERA_1_NAME = "streetentrancecameraname" # Street Entrance Camera name in UniFi Protect
-CAMERA_2_NAME = "streetexitcameraname" # Street Exit Camera name in UniFi Protect
-CAMERA_1_ID = "entrancecameraid"  # If you know the camera ID, enter it here
-CAMERA_2_ID = "exitcameraid"  # If you know the camera ID, enter it here
-DISTANCE_FEET = 0.00  # MEASURE your cameras distance with something like iOS Measure and then use that distance converted to feet (required for accurate speeds).
-# ============================
+# ====== UniFi Protect Configuration =======
+UNIFI_HOST = "https://"  # Your Protect host
+UNIFI_USERNAME = ""  # UniFi Protect Superuser Username
+UNIFI_PASSWORD = ""  # UniFi Protect Superuser Password
+API_KEY = ""  # UniFi Protect API key
+
+# ====== Admin Credentials =======
+DEFAULT_ADMIN_USERNAME = "admin"
+DEFAULT_ADMIN_PASSWORD = "password"  # CHANGE THIS!
+
+# ====== Speed Monitoring Configuration =======
+CAMERA_1_NAME = ""  # UniFi Protect Camera Name
+CAMERA_2_NAME = ""  # UniFi Protect Camera Name
+CAMERA_1_ID = ""  # UniFi Protect Camera ID
+CAMERA_2_ID = ""  # UniFi Protect Camera ID
+DISTANCE_FEET = 1.46  # Distance between cameras in feet
+
+# ====== AI Detection Configuration =======
+AI_PROVIDER = "ollama"  # Options: "ollama" or "gemini"
+OLLAMA_HOSTS = ["http://localhost:11434"]  # Ollama server(s)
+OLLAMA_MODEL = "gemma3:12b"  # Vision model for image analysis
 ```
 
 The most important settings to get right:
