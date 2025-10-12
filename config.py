@@ -59,7 +59,7 @@ OLLAMA_MODEL = "gemma3:12b"  # Vision model for image analysis (default gemma3 1
 # Gemini API Configuration
 # Multiple API keys for load balancing (will use round-robin with automatic failover)
 # Multiple keys format: GEMINI_API_KEYS = ["key1", "key2"]
-GEMINI_API_KEYS = ["AIzaSyCJxAKAR6g_HJUlJ6EGUbWx68M4cSrDFDQ", "AIzaSyCilnBcY5egvuUgM-hUQI73sQyo7TGbPgY"]  # Get API keys from https://aistudio.google.com/app/apikey, keep in mind free accounts have max API query limit of 1,000 per day.
+GEMINI_API_KEYS = ["", ""]  # Get API keys from https://aistudio.google.com/app/apikey, keep in mind free accounts have max API query limit of 1,000 per day.
 GEMINI_MODEL = "gemini-2.5-flash-lite"  # Options: gemini-2.5-flash-lite, gemini-2.5-flash, gemini-2.5-pro (latter two highly excessive)
 
 # Detection processing intervals
