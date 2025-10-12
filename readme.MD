@@ -2,7 +2,7 @@
 
 A simple tool to calculate vehicle speeds using motion detection events from UniFi Protect cameras. Perfect for monitoring traffic patterns on your street without expensive specialized equipment.
 
-![UniFi Protect Speed Monitor](https://i.ibb.co/20y00tDS/image.png)
+![UniFi Protect Speed Monitor](https://i.ibb.co/0yQTz7KF/Screenshot-2025-10-11-234510.png)
 
 ## What is this?
 
