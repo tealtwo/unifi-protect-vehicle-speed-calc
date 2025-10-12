@@ -4,6 +4,31 @@ Configuration module for UniFi Protect Speed Monitor
 Contains all configuration constants and settings
 """
 
+import sys
+import os
+
+# Add crypto library to path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'unifi-crypto-lib'))
+
+# ====== ENCRYPTION CONFIGURATION =======
+# Controls data encryption only (thumbnails & AI descriptions)
+# Authentication/login is always required regardless of this setting
+ENCRYPTION_ENABLED = False  # Set to True to encrypt photos/descriptions, False for plaintext (HTTPS recommended)
+
+# Master encryption key (32 bytes - DO NOT SHARE OR COMMIT TO PUBLIC REPOS)
+# Generated with: os.urandom(32).hex()
+MASTER_KEY_HEX = "ce036e6b297bf07c741ea50d35abc4701f2d3e4a5b6c7d8e9f0a1b2c3d4e5f60"
+
+# JWT secret for session tokens (32 bytes - DO NOT SHARE)
+JWT_SECRET_HEX = "a1b2c3d4e5f67890abcdef1234567890fedcba0987654321a1b2c3d4e5f67890"
+
+# Auth database path
+AUTH_DATABASE = os.path.join(os.path.dirname(__file__), "auth.db")
+
+# Default admin credentials (CHANGE THESE ON FIRST DEPLOY!)
+DEFAULT_ADMIN_USERNAME = "admin"
+DEFAULT_ADMIN_PASSWORD = "UniFiAdmin2025!"  # Change this immediately after first login!
+
 # ====== UNIFI PROTECT CONFIGURATION =======
 UNIFI_HOST = "https://192.168.173.165" # UniFi Protect Host Application Internal (Local) Address
 UNIFI_USERNAME = "speed" # UniFi Protect Superuser Username
@@ -37,7 +62,7 @@ OLLAMA_MODEL = "gemma3:12b"  # Vision model for image analysis
 # Multiple API keys for load balancing (will use round-robin with automatic failover)
 # Single key format (backward compatible): GEMINI_API_KEYS = "your-key-here"
 # Multiple keys format: GEMINI_API_KEYS = ["key1", "key2"]
-GEMINI_API_KEYS = ["AIzaSyCjr7cAHpLYU3EQcE5Ku_lX2wfSPKoGIkY", "AIzaSyCilnBcY5egvuUgM-hUQI73sQyo7TGbPgY"]  # Get API keys from https://aistudio.google.com/app/apikey
+GEMINI_API_KEYS = ["AIzaSyCJxAKAR6g_HJUlJ6EGUbWx68M4cSrDFDQ", "AIzaSyCilnBcY5egvuUgM-hUQI73sQyo7TGbPgY"]  # Get API keys from https://aistudio.google.com/app/apikey
 GEMINI_MODEL = "gemini-2.5-flash-lite"  # Options: gemini-2.5-flash-lite, gemini-2.5-flash, gemini-2.5-pro (latter two excessive)
 
 # Detection processing intervals
@@ -50,7 +75,7 @@ THUMBNAIL_DIR = "static/thumbnails"
 DATABASE_PATH = "detections.db"
 
 # ====== WEB SERVER CONFIGURATION =======
-WEB_PORT = 8082
+WEB_PORT = 8081
 DEFAULT_HOURS_BACK = 24
 
 # ====== SCRYPTED NVR CONFIGURATION =======

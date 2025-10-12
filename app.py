@@ -13,10 +13,23 @@ import threading
 from flask import Flask
 
 # Import modular components
-from config import WEB_PORT, DEBUG
+from config import (
+    WEB_PORT, DEBUG,
+    ENCRYPTION_ENABLED, MASTER_KEY_HEX, JWT_SECRET_HEX,
+    AUTH_DATABASE, DEFAULT_ADMIN_USERNAME, DEFAULT_ADMIN_PASSWORD
+)
 from database import init_database
 from routes import register_routes
 from detection_processor import detection_processor_loop
+
+# Import crypto library
+try:
+    import crypto
+    import auth
+    CRYPTO_AVAILABLE = True
+except ImportError as e:
+    print(f"[!] Warning: Crypto library not available: {e}")
+    CRYPTO_AVAILABLE = False
 
 
 def create_html_templates():
@@ -52,6 +65,60 @@ def run_web_server(app):
     app.run(host='0.0.0.0', port=WEB_PORT, debug=False)
 
 
+def init_encryption():
+    """Initialize authentication system and create default admin user"""
+    if not CRYPTO_AVAILABLE:
+        print("[+] Crypto library not available - authentication disabled")
+        return
+
+    print("[+] Initializing authentication system...")
+
+    try:
+        # Convert JWT secret to bytes
+        jwt_secret = bytes.fromhex(JWT_SECRET_HEX)
+
+        # Initialize JWT secret in auth module
+        auth.init_jwt_secret(jwt_secret)
+        print("[+]   - JWT secret initialized")
+
+        # Initialize auth database
+        auth.init_auth_database(AUTH_DATABASE)
+        print("[+]   - Auth database initialized")
+
+        # Check if any users exist
+        existing_users = auth.list_users(AUTH_DATABASE)
+
+        if not existing_users:
+            # Create default admin user
+            print(f"[+]   - Creating default admin user: {DEFAULT_ADMIN_USERNAME}")
+
+            # Only use master key if encryption is enabled
+            master_key = None
+            if ENCRYPTION_ENABLED:
+                master_key = bytes.fromhex(MASTER_KEY_HEX)
+                print("[+]   - Encryption enabled: user will have encrypted master key")
+            else:
+                print("[+]   - Encryption disabled: data stored in plaintext")
+
+            auth.create_user(
+                db_path=AUTH_DATABASE,
+                username=DEFAULT_ADMIN_USERNAME,
+                password=DEFAULT_ADMIN_PASSWORD,
+                is_admin=True,
+                master_key=master_key
+            )
+            print("[+]   WARNING: CHANGE DEFAULT PASSWORD IMMEDIATELY AFTER FIRST LOGIN!")
+        else:
+            print(f"[+]   - Found {len(existing_users)} existing user(s)")
+
+        print("[+] Authentication system initialized successfully")
+
+    except Exception as e:
+        print(f"[!] Error initializing authentication: {e}")
+        import traceback
+        traceback.print_exc()
+
+
 def main():
     """Main application entry point"""
     print("[+] ========================================")
@@ -64,6 +131,9 @@ def main():
     print("[+] Initializing database...")
     init_database()
     print("[+] Database initialized successfully")
+
+    # Initialize encryption and authentication
+    init_encryption()
 
     # Create Flask app
     print("[+] Creating Flask application...")

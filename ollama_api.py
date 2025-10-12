@@ -12,9 +12,17 @@ from config import (
     AI_PROVIDER,
     OLLAMA_HOSTS, OLLAMA_MODEL,
     GEMINI_API_KEYS, GEMINI_MODEL,
-    THUMBNAIL_DIR
+    THUMBNAIL_DIR,
+    ENCRYPTION_ENABLED, MASTER_KEY_HEX
 )
 from database import get_setting
+
+# Import crypto library
+try:
+    import crypto
+    CRYPTO_AVAILABLE = True
+except ImportError:
+    CRYPTO_AVAILABLE = False
 
 # Normalize GEMINI_API_KEYS to always be a list (backward compatibility)
 if isinstance(GEMINI_API_KEYS, str):
@@ -76,10 +84,11 @@ def get_next_gemini_api_key():
 
 
 def save_thumbnail(event_id, image_data):
-    """Save thumbnail image to disk"""
+    """Save thumbnail image to disk (always unencrypted for AI analysis)"""
     if not image_data:
         return None
 
+    # Always save thumbnails unencrypted so Ollama/Gemini can analyze them directly
     filename = f"{event_id}.jpg"
     filepath = os.path.join(THUMBNAIL_DIR, filename)
 
@@ -99,7 +108,7 @@ def analyze_with_gemini(detection_type, image_path):
 
     Args:
         detection_type: Type of detection (person, vehicle, animal, etc.)
-        image_path: Path to the thumbnail image
+        image_path: Path to the thumbnail image (may be encrypted .enc file)
 
     Returns:
         AI analysis text or error message
@@ -108,7 +117,7 @@ def analyze_with_gemini(detection_type, image_path):
         return "Analysis failed: Gemini API key not configured in config.py"
 
     try:
-        # Read and encode image as base64
+        # Read image data (always unencrypted)
         with open(image_path, 'rb') as f:
             image_data = f.read()
         image_base64 = base64.b64encode(image_data).decode('utf-8')
@@ -118,6 +127,7 @@ def analyze_with_gemini(detection_type, image_path):
             'audio': 'an audio/sound event',
             'bark': 'a dog barking',
             'carhorn': 'a car horn',
+            'burglar': 'a burglar alarm',
             'person': 'a person',
             'vehicle': 'a vehicle',
             'animal': 'an animal',
@@ -203,13 +213,13 @@ def analyze_with_ollama(detection_type, image_path):
 
     Args:
         detection_type: Type of detection (person, vehicle, animal, etc.)
-        image_path: Path to the thumbnail image
+        image_path: Path to the thumbnail image (may be encrypted .enc file)
 
     Returns:
         AI analysis text or error message
     """
     try:
-        # Read and encode image as base64
+        # Read image data (always unencrypted)
         with open(image_path, 'rb') as f:
             image_data = f.read()
         image_base64 = base64.b64encode(image_data).decode('utf-8')
@@ -220,6 +230,7 @@ def analyze_with_ollama(detection_type, image_path):
             'audio': 'an audio/sound event',
             'bark': 'a dog barking',
             'carhorn': 'a car horn',
+            'burglar': 'a burglar alarm',
             'person': 'a person',
             'vehicle': 'a vehicle',
             'animal': 'an animal',

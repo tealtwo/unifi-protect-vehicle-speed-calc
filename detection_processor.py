@@ -38,6 +38,7 @@ def normalize_detection_type(detection_type):
         'alrmSpeak': 'audio',
         'alrmBark': 'bark',
         'alrmCarHorn': 'carhorn',
+        'alrmBurglar': 'burglar',
         'person': 'person',
         'vehicle': 'vehicle',
         'animal': 'animal',
@@ -133,7 +134,16 @@ def process_smart_detections(hours_back=None, minutes_back=None, camera_filter=N
     events.sort(key=lambda x: x.get("start", 0), reverse=True)
     debug_print(f"Sorted events newest to oldest for sequential processing")
 
-    debug_print(f"Processing ALL cameras - filtering happens only on frontend display")
+    # Get selected cameras from database if no camera_filter specified
+    if camera_filter is None:
+        selected_cameras = get_selected_cameras()
+        if selected_cameras:
+            camera_filter = [cam['camera_name'] for cam in selected_cameras]
+            debug_print(f"Processing {len(camera_filter)} selected cameras from database: {camera_filter}")
+        else:
+            debug_print(f"No cameras selected in database - processing ALL cameras")
+    else:
+        debug_print(f"Using provided camera_filter: {camera_filter}")
 
     # Check if parallel processing is enabled
     parallel_enabled = get_setting('parallel_processing', 'false')

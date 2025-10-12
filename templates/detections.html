@@ -446,6 +446,7 @@
         .badge-audio { background: #F3E5F5; color: #7B1FA2; }
         .badge-bark { background: #FFEBEE; color: #C62828; }
         .badge-carhorn { background: #FFF9E6; color: #E65100; }
+        .badge-burglar { background: #FFCDD2; color: #B71C1C; }
         .badge-face { background: #FFF9C4; color: #F57F17; }
         .badge-unknown { background: #F5F5F5; color: #757575; }
         .loading {
@@ -567,6 +568,7 @@
             <div class="nav-right">
                 <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
                 <button class="button button-secondary" onclick="processHistorical()">Process Historical</button>
+                <button class="button" onclick="logout()" id="logout-btn" style="display:none;">🔒 Logout</button>
             </div>
         </div>
 
@@ -598,7 +600,38 @@
         </div>
     </div>
 
+    <script src="/static/crypto.js"></script>
     <script>
+        // Check authentication on page load
+        (async () => {
+            try {
+                const response = await fetch('/api/verify-session');
+                const data = await response.json();
+
+                if (!data.authenticated && !data.encryption_disabled) {
+                    // Not authenticated, redirect to login
+                    window.location.href = '/login';
+                    return;
+                }
+
+                // If authenticated, store encrypted master key in sessionStorage
+                if (data.authenticated && data.encrypted_master_key) {
+                    sessionStorage.setItem('encrypted_master_key', data.encrypted_master_key);
+                    sessionStorage.setItem('username', data.username);
+                    console.log('[Auth] Session verified, user:', data.username);
+
+                    // Show logout button
+                    const logoutBtn = document.getElementById('logout-btn');
+                    if (logoutBtn) {
+                        logoutBtn.style.display = 'inline-block';
+                    }
+                }
+            } catch (error) {
+                console.error('[Auth] Error verifying session:', error);
+                // Continue anyway if encryption is disabled
+            }
+        })();
+
         // Global storage for all detections
         let allDetections = [];
         let isSearchMode = false;
@@ -612,6 +645,7 @@
             'audio': '🔊',
             'bark': '🐕',
             'carhorn': '📯',
+            'burglar': '🚨',
             'face': '😊',
             'unknown': '❓'
         };
@@ -712,7 +746,7 @@
         // Store last displayed detection IDs for comparison
         let lastDetectionIds = [];
 
-        function displayDetections(detections, silent = false) {
+        async function displayDetections(detections, silent = false) {
             const grid = document.getElementById('detections-grid');
 
             if (detections.length === 0) {
@@ -732,11 +766,28 @@
             // Save scroll position
             const scrollPosition = window.scrollY || document.documentElement.scrollTop;
 
-            // Update grid content
-            grid.innerHTML = detections.map(detection => {
+            // Decrypt AI descriptions if encrypted
+            for (const detection of detections) {
+                if (detection.encrypted === 1 && window.cryptoManager && window.cryptoManager.masterKey) {
+                    try {
+                        const decrypted = await window.cryptoManager.decryptText(detection.ai_analysis);
+                        if (decrypted) {
+                            detection.ai_analysis = decrypted;
+                            detection.encrypted = 0; // Mark as decrypted for rendering
+                        }
+                    } catch (error) {
+                        console.error('[Decrypt] Error decrypting AI analysis:', error);
+                    }
+                }
+            }
+
+            // Process detections (thumbnails are unencrypted)
+            const processedDetections = detections.map(detection => {
                 const normalizedType = normalizeDetectionType(detection.detection_type);
                 const icon = detectionIcons[normalizedType] || detectionIcons['unknown'];
                 const badgeClass = 'badge-' + (normalizedType || 'unknown');
+
+                // Thumbnails are always unencrypted for AI analysis
                 const thumbnailUrl = '/' + detection.thumbnail_path.replace(/\\/g, '/');
 
                 // Create UniFi Protect timeline link
@@ -762,33 +813,40 @@
                     ? `<strong>AI:</strong> ${detection.ai_analysis}`
                     : '<em style="opacity: 0.6;">AI processing failed or pending retry...</em>';
 
-                return `
-                    <div class="detection-card" data-event-id="${detection.event_id}">
-                        <div class="card-image-container"
-                             onclick="window.open('${protectUrl}', '_blank')"
-                             oncontextmenu="event.preventDefault(); window.open('${scryptedUrl}', '_blank'); return false;">
-                            <img src="${thumbnailUrl}" class="card-image" alt="${normalizedType}" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27200%27 height=%27180%27%3E%3Crect fill=%27%23333%27 width=%27200%27 height=%27180%27/%3E%3Ctext x=%2750%25%27 y=%2750%25%27 text-anchor=%27middle%27 fill=%27%23666%27 font-size=%2716%27%3ENo Image%3C/text%3E%3C/svg%3E'">
-                            <div class="card-overlay-top">
-                                <div class="card-camera">${detection.camera_name}</div>
-                                <div class="card-time">${timeAgo}</div>
-                            </div>
-                            <div class="card-overlay-bottom">
-                                <span class="detection-badge ${badgeClass}">
-                                    <span>${icon}</span>
-                                    <span>${normalizedType}</span>
-                                </span>
-                                <div>
-                                    ${scryptedCameraId ? '<span class="ai-status-icon" title="Scrypted Recording">📺</span>' : ''}
-                                    <span class="ai-status-icon" title="${aiStatusTitle}">${aiStatusIcon}</span>
+                return {
+                    html: `
+                        <div class="detection-card" data-event-id="${detection.event_id}">
+                            <div class="card-image-container"
+                                 onclick="window.open('${scryptedUrl}', '_blank')"
+                                 oncontextmenu="event.preventDefault(); window.open('${protectUrl}', '_blank'); return false;">
+                                <img src="${thumbnailUrl}" class="card-image" alt="${normalizedType}" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27200%27 height=%27180%27%3E%3Crect fill=%27%23333%27 width=%27200%27 height=%27180%27/%3E%3Ctext x=%2750%25%27 y=%2750%25%27 text-anchor=%27middle%27 fill=%27%23666%27 font-size=%2716%27%3ENo Image%3C/text%3E%3C/svg%3E'">
+                                <div class="card-overlay-top">
+                                    <div class="card-camera">${detection.camera_name}</div>
+                                    <div class="card-time">${timeAgo}</div>
+                                </div>
+                                <div class="card-overlay-bottom">
+                                    <span class="detection-badge ${badgeClass}">
+                                        <span>${icon}</span>
+                                        <span>${normalizedType}</span>
+                                    </span>
+                                    <div>
+                                        ${scryptedCameraId ? '<span class="ai-status-icon" title="Scrypted Recording">📺</span>' : ''}
+                                        <span class="ai-status-icon" title="${aiStatusTitle}">${aiStatusIcon}</span>
+                                    </div>
                                 </div>
                             </div>
+                            <div class="card-description">
+                                ${aiDescriptionText}
+                            </div>
                         </div>
-                        <div class="card-description">
-                            ${aiDescriptionText}
-                        </div>
-                    </div>
-                `;
-            }).join('');
+                    `,
+                    eventId: detection.event_id,
+                    processed: detection.processed
+                };
+            });
+
+            // Update grid content
+            grid.innerHTML = processedDetections.map(d => d.html).join('');
 
             // Restore scroll position in silent mode
             if (silent) {
@@ -796,7 +854,7 @@
             }
 
             // Update last detection IDs
-            lastDetectionIds = detections.map(d => `${d.event_id}-${d.processed}`);
+            lastDetectionIds = processedDetections.map(d => `${d.eventId}-${d.processed}`);
         }
 
         function getTimeAgo(timestamp) {
@@ -1122,6 +1180,25 @@
             }
             if (dateTo) {
                 document.getElementById('date-to').value = dateTo;
+            }
+        }
+
+        // Logout function
+        async function logout() {
+            try {
+                // Call logout API
+                await fetch('/api/logout', { method: 'POST' });
+
+                // Clear crypto manager
+                window.logoutCrypto();
+
+                // Redirect to login page
+                window.location.href = '/login';
+            } catch (error) {
+                console.error('[Logout] Error:', error);
+                // Clear local state anyway and redirect
+                window.logoutCrypto();
+                window.location.href = '/login';
             }
         }
 

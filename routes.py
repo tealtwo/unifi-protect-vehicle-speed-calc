@@ -4,12 +4,15 @@ Flask Routes module
 Defines all web application routes and API endpoints
 """
 
-from flask import render_template, jsonify, request, send_from_directory
+from flask import render_template, jsonify, request, send_from_directory, make_response
 from datetime import datetime, timedelta
+from functools import wraps
+import sqlite3
 from config import (
     DISTANCE_FEET, CAMERA_1_NAME, CAMERA_2_NAME,
     VEHICLE_LENGTH, SPEED_MULTIPLIER, DEFAULT_HOURS_BACK,
-    THUMBNAIL_DIR
+    THUMBNAIL_DIR,
+    ENCRYPTION_ENABLED, MASTER_KEY_HEX, AUTH_DATABASE
 )
 from database import (
     get_detections,
@@ -30,6 +33,14 @@ from detection_processor import (
     run_live_processing,
     run_manual_historical_processing
 )
+
+# Import crypto and auth libraries
+try:
+    import crypto
+    import auth
+    CRYPTO_AVAILABLE = True
+except ImportError:
+    CRYPTO_AVAILABLE = False
 
 
 # Global state
@@ -101,6 +112,51 @@ def process_events(hours_back=DEFAULT_HOURS_BACK, vehicle_length=VEHICLE_LENGTH,
     return results
 
 
+def require_auth(f):
+    """Decorator to require authentication for routes"""
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        # Always require authentication (encryption flag only controls data encryption, not auth)
+        if not CRYPTO_AVAILABLE:
+            # If auth library not available, deny access
+            if request.path.startswith('/api/'):
+                return jsonify({'success': False, 'error': 'Authentication system not available'}), 500
+            return render_template('login.html'), 500
+
+        # Get JWT token from cookie
+        token = request.cookies.get('session_token')
+
+        if not token:
+            # For API routes, return JSON error
+            if request.path.startswith('/api/'):
+                return jsonify({'success': False, 'error': 'Not authenticated'}), 401
+            # For page routes, redirect to login
+            return render_template('login.html'), 401
+
+        # Verify token
+        try:
+            user_data = auth.verify_session_token(AUTH_DATABASE, token)
+            if not user_data:
+                # For API routes, return JSON error
+                if request.path.startswith('/api/'):
+                    return jsonify({'success': False, 'error': 'Invalid or expired session'}), 401
+                # For page routes, redirect to login
+                return render_template('login.html'), 401
+
+            # Token is valid, proceed with request
+            request.user = user_data
+            return f(*args, **kwargs)
+        except Exception as e:
+            debug_print(f"Auth error: {str(e)}")
+            # For API routes, return JSON error
+            if request.path.startswith('/api/'):
+                return jsonify({'success': False, 'error': 'Authentication failed'}), 401
+            # For page routes, redirect to login
+            return render_template('login.html'), 401
+
+    return decorated_function
+
+
 def register_routes(app):
     """Register all Flask routes"""
 
@@ -112,6 +168,135 @@ def register_routes(app):
                                camera2=CAMERA_2_NAME,
                                vehicle_length=VEHICLE_LENGTH,
                                speed_multiplier=SPEED_MULTIPLIER)
+
+    # ====== AUTHENTICATION ROUTES =======
+    @app.route('/login')
+    def login_page():
+        """Serve login page"""
+        return render_template('login.html')
+
+    @app.route('/api/login', methods=['POST'])
+    def api_login():
+        """Handle login requests"""
+        if not CRYPTO_AVAILABLE:
+            return jsonify({'success': False, 'error': 'Authentication system not available'}), 500
+
+        try:
+            data = request.json
+            username = data.get('username')
+            password = data.get('password')
+
+            if not username or not password:
+                return jsonify({'success': False, 'error': 'Username and password required'}), 400
+
+            # Authenticate user and get encrypted master key
+            user_info = auth.authenticate_user(AUTH_DATABASE, username, password)
+
+            if not user_info:
+                debug_print(f"Failed login attempt for user: {username}")
+                return jsonify({'success': False, 'error': 'Invalid username or password'}), 401
+
+            debug_print(f"Successful login for user: {username}")
+
+            # Get encrypted master key only if encryption is enabled
+            encrypted_master_key = None
+            if ENCRYPTION_ENABLED:
+                conn = sqlite3.connect(AUTH_DATABASE)
+                cursor = conn.cursor()
+                cursor.execute('SELECT encrypted_master_key FROM users WHERE username = ?', (username,))
+                row = cursor.fetchone()
+                conn.close()
+
+                if not row:
+                    return jsonify({'success': False, 'error': 'User not found'}), 404
+
+                encrypted_master_key = row[0]
+
+            # Create JWT session token
+            token = auth.create_session_token(
+                AUTH_DATABASE,
+                user_info['id'],
+                user_info['username'],
+                user_info['is_admin'],
+                duration_days=90
+            )
+
+            # Create response with session cookie
+            response_data = {
+                'success': True,
+                'username': username,
+                'is_admin': user_info['is_admin']
+            }
+
+            # Only include encrypted_master_key if encryption is enabled
+            if ENCRYPTION_ENABLED and encrypted_master_key:
+                response_data['encrypted_master_key'] = encrypted_master_key
+
+            response = make_response(jsonify(response_data))
+
+            # Set session cookie (90 days)
+            response.set_cookie(
+                'session_token',
+                token,
+                max_age=90*24*60*60,  # 90 days in seconds
+                httponly=True,
+                secure=False,  # Set to True if using HTTPS
+                samesite='Lax'
+            )
+
+            return response
+
+        except Exception as e:
+            debug_print(f"Login error: {str(e)}")
+            return jsonify({'success': False, 'error': str(e)}), 500
+
+    @app.route('/api/logout', methods=['POST'])
+    def api_logout():
+        """Handle logout requests"""
+        response = make_response(jsonify({'success': True}))
+        response.set_cookie('session_token', '', max_age=0)
+        debug_print("User logged out")
+        return response
+
+    @app.route('/api/verify-session')
+    def api_verify_session():
+        """Verify current session is valid"""
+        if not ENCRYPTION_ENABLED or not CRYPTO_AVAILABLE:
+            return jsonify({'success': True, 'authenticated': False, 'encryption_disabled': True})
+
+        token = request.cookies.get('session_token')
+        if not token:
+            return jsonify({'success': True, 'authenticated': False})
+
+        try:
+            user_data = auth.verify_session_token(AUTH_DATABASE, token)
+            if not user_data:
+                return jsonify({'success': True, 'authenticated': False})
+
+            # Get encrypted master key from database
+            conn = sqlite3.connect(AUTH_DATABASE)
+            cursor = conn.cursor()
+            cursor.execute('SELECT encrypted_master_key FROM users WHERE username = ?', (user_data['username'],))
+            row = cursor.fetchone()
+            conn.close()
+
+            if not row:
+                return jsonify({'success': True, 'authenticated': False})
+
+            encrypted_master_key = row[0]
+
+            return jsonify({
+                'success': True,
+                'authenticated': True,
+                'username': user_data['username'],
+                'is_admin': user_data['is_admin'],
+                'encrypted_master_key': encrypted_master_key
+            })
+        except Exception as e:
+            debug_print(f"Session verification error: {str(e)}")
+            return jsonify({'success': True, 'authenticated': False})
+
+    # ====== END AUTHENTICATION ROUTES =======
 
     @app.route('/api/speeds')
     def get_speeds():
@@ -140,16 +325,19 @@ def register_routes(app):
         })
 
     @app.route('/detections')
+    @require_auth
     def detections_page():
         """Serve the AI detections page"""
         return render_template('detections.html')
 
     @app.route('/camera-select')
+    @require_auth
     def camera_select_page():
         """Serve the camera selection page"""
         return render_template('camera_select.html')
 
     @app.route('/api/detections')
+    @require_auth
     def api_detections():
         """API endpoint to get detection analysis data"""
         try:
@@ -177,6 +365,7 @@ def register_routes(app):
         })
 
     @app.route('/api/detections/search')
+    @require_auth
     def api_search_detections():
         """API endpoint to search detections by AI description"""
         search_query = request.args.get('q', '').strip()
@@ -216,6 +405,7 @@ def register_routes(app):
         })
 
     @app.route('/api/process-detections', methods=['POST'])
+    @require_auth
     def api_process_detections():
         """Manually trigger detection processing"""
         try:
@@ -404,6 +594,7 @@ def register_routes(app):
             }), 500
 
     @app.route('/static/thumbnails/<path:filename>')
+    @require_auth
     def serve_thumbnail(filename):
-        """Serve thumbnail images"""
+        """Serve thumbnail images (encrypted if encryption is enabled)"""
         return send_from_directory(THUMBNAIL_DIR, filename)

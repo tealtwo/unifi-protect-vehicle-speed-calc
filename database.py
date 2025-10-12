@@ -7,7 +7,14 @@ Handles all database operations including detections and camera selections
 import sqlite3
 import os
 from datetime import datetime, timedelta
-from config import DATABASE_PATH, THUMBNAIL_DIR
+from config import DATABASE_PATH, THUMBNAIL_DIR, ENCRYPTION_ENABLED, MASTER_KEY_HEX
+
+# Import crypto library
+try:
+    import crypto
+    CRYPTO_AVAILABLE = True
+except ImportError:
+    CRYPTO_AVAILABLE = False
 
 
 def debug_print(message):
@@ -36,10 +43,19 @@ def init_database():
             detection_type TEXT NOT NULL,
             thumbnail_path TEXT,
             ai_analysis TEXT,
+            encrypted INTEGER DEFAULT 0,
             processed INTEGER DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     ''')
+
+    # Add encrypted column to existing tables (migration)
+    try:
+        cursor.execute('ALTER TABLE detections ADD COLUMN encrypted INTEGER DEFAULT 0')
+        debug_print("Added 'encrypted' column to detections table")
+    except sqlite3.OperationalError:
+        # Column already exists
+        pass
 
     # Create FTS5 virtual table for full-text search on AI descriptions
     cursor.execute('''
@@ -129,17 +145,34 @@ def save_detection(event_id, timestamp, camera_id, camera_name, detection_type, 
     conn = sqlite3.connect(DATABASE_PATH)
     cursor = conn.cursor()
     try:
+        # Encrypt AI analysis if encryption is enabled
+        if ENCRYPTION_ENABLED and CRYPTO_AVAILABLE and ai_analysis:
+            try:
+                master_key = bytes.fromhex(MASTER_KEY_HEX)
+                encrypted_analysis = crypto.encrypt_text(ai_analysis, master_key)
+                encrypted_flag = 1
+                debug_print(f"Encrypted AI analysis for {event_id[:16]}...")
+            except Exception as e:
+                debug_print(f"Error encrypting AI analysis for {event_id}: {e}")
+                encrypted_analysis = ai_analysis
+                encrypted_flag = 0
+        else:
+            encrypted_analysis = ai_analysis
+            encrypted_flag = 0
+
         cursor.execute('''
-            INSERT INTO detections (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO detections (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, encrypted, processed)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(event_id) DO UPDATE SET
                 ai_analysis = excluded.ai_analysis,
+                encrypted = excluded.encrypted,
                 processed = excluded.processed,
                 thumbnail_path = excluded.thumbnail_path
-        ''', (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed))
+        ''', (event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, encrypted_analysis, encrypted_flag, processed))
         conn.commit()
         status = "processed" if processed else "unprocessed (will retry)"
-        debug_print(f"Saved detection {event_id} to database as {status}")
+        encryption_status = " (encrypted)" if encrypted_flag else ""
+        debug_print(f"Saved detection {event_id} to database as {status}{encryption_status}")
         return True
     except Exception as e:
         debug_print(f"Error saving detection {event_id}: {str(e)}")
@@ -156,7 +189,7 @@ def get_detections(hours_back=24, detection_type=None, camera_ids=None):
     cutoff_time = int((datetime.now() - timedelta(hours=hours_back)).timestamp())
 
     query = '''
-        SELECT event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, processed
+        SELECT event_id, timestamp, camera_id, camera_name, detection_type, thumbnail_path, ai_analysis, encrypted, processed
         FROM detections
         WHERE timestamp >= ?
     '''
@@ -188,7 +221,8 @@ def get_detections(hours_back=24, detection_type=None, camera_ids=None):
             'detection_type': row[4],
             'thumbnail_path': row[5],
             'ai_analysis': row[6],
-            'processed': row[7]
+            'encrypted': row[7],
+            'processed': row[8]
         })
 
     return results
@@ -220,7 +254,7 @@ def search_detections(search_query, hours_back=24, detection_type=None, camera_i
     # Join with detections table to get full detection info
     query = '''
         SELECT d.event_id, d.timestamp, d.camera_id, d.camera_name, d.detection_type,
-               d.thumbnail_path, d.ai_analysis, d.processed
+               d.thumbnail_path, d.ai_analysis, d.encrypted, d.processed
         FROM detections d
         INNER JOIN detections_fts fts ON d.id = fts.rowid
         WHERE fts.ai_analysis MATCH ?
@@ -255,7 +289,8 @@ def search_detections(search_query, hours_back=24, detection_type=None, camera_i
                 'detection_type': row[4],
                 'thumbnail_path': row[5],
                 'ai_analysis': row[6],
-                'processed': row[7]
+                'encrypted': row[7],
+                'processed': row[8]
             })
 
         debug_print(f"Search for '{search_query}' returned {len(results)} results")
