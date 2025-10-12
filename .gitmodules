@@ -1,0 +1,3 @@
+[submodule "unifi-crypto-lib"]
+	path = unifi-crypto-lib
+	url = https://github.com/tealtwo/unifi-crypto-lib-
